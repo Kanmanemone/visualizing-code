@@ -48,27 +48,26 @@ Rules:
 - Exactly one plain-text caption line sits between `### Dependency` and the Mermaid fence — built only from the request's key keywords (the system/process named and the aspect asked about), in the user's language; no blockquote/heading/bold, nothing the request didn't say, nothing about rendering or layout.
 - Nothing follows the closing fence except the next section's heading — no notes about `click` behavior, renderers, or layout.
 - `subgraph` only for evidence-based groups (a name/layer/domain signal in the description); components with no such signal sit at the top level, no `subgraph` at all.
-- Declare every node, in the order you introduce it — that order decides its color. Label text follows `SKILL.md`, "Evidence and links" (node-name format). Join marker words and the marker to the name with `&nbsp;`; add no modifiers, annotations, copied parameters, or label commentary. Never write source file names; the scripts draw them. Whenever a label differs from its ID, use `Id@{ label: "…" }`; otherwise declare the node bare.
+- Declare every node, in the order you introduce it — that order decides its color. Label text follows `SKILL.md`, "Evidence and links" (node-name format). Join declaration marker words to the name with `&nbsp;`; add no modifiers, annotations, copied parameters, or label commentary. Never write source file names; the scripts draw them. Whenever a label differs from its ID, use `Id@{ label: "…" }`; otherwise declare the node bare.
 - Every edge is `Source -->|관계 성격| Target`, using the description's own wording for the nature (호출, 타입 참조, 선언 참조, ... — open vocabulary, not a fixed enum). No stated nature → default label "호출".
-- After the edges come only `class <Id> crud*` lines (dynamic requests, see "Change marking" below) and `click` lines. Never write a config block, edge IDs, `classDef`/color `class` lines, `linkStyle`, or `%%` comments.
+- After the edges come only `class <Id> crud*` lines (dynamic requests, see "Change marking" below) and `click` lines. Never write a config block, edge IDs, `classDef`/color `class` lines, `linkStyle`, `%%` comments, or change marks in labels.
 - `click` is optional per node — attach it only when "Hyperlink syntax" below resolves a real target for that node; omit it otherwise.
 
 ### Change marking
 
-For a structure-change (dynamic) request, only the nodes the description names as added, changed, or removed get a label prefix and a CRUD class; every other node is written as usual. The diagram script adds the `crud*` class definitions and, when any CRUD class exists, the text node `CrudLegend@{ shape: text, label: "✨: 추가<br/>♻️: 변경<br/>🗑️: 삭제" }`; the node keeps its own color.
+For a structure-change (dynamic) request, only the nodes the description names as added, changed, or removed get a CRUD class; every node, marked or not, is declared with its usual label. The class is the only place a change is written: the diagram script turns it into the label mark (`✨&nbsp;<b>…</b>`, `♻️&nbsp;…`, `🗑️&nbsp;<s>…</s>`, around the whole configured label), the `crud*` class definitions, and, when any CRUD class exists, the text node `CrudLegend@{ shape: text, label: "✨: 추가<br/>♻️: 변경<br/>🗑️: 삭제" }`; the node keeps its own color.
 
 ```text
-  NewNode@{ label: "✨&nbsp;<b>NewNode</b>" }
-  ChangedNode@{ label: "♻️&nbsp;ChangedNode" }
-  RemovedNode@{ label: "🗑️&nbsp;<s>RemovedNode</s>" }
+  NewNode
+  ChangedFn@{ label: "fun&nbsp;changedFn()" }
+  RemovedNode
   ...
   class NewNode crudCreate
-  class ChangedNode crudUpdate
+  class ChangedFn crudUpdate
   class RemovedNode crudDelete
 ```
 
-A removed node is still drawn with the relations the description says it had. The skill never writes the explanation node; the script adds it only when a CRUD class exists.
-Place the configured label inside `<b>`/`<s>`. With both options on, examples are `NewNode@{ label: "✨&nbsp;<b>class&nbsp;NewNode</b>" }` and `ChangedFn@{ label: "♻️&nbsp;fun&nbsp;changedFn()" }`; disabled parts are omitted independently.
+A removed node is still drawn with the relations the description says it had. Never write a change mark, `<b>`, or `<s>` in a label, nor the explanation node; the script writes them from the classes (and drops any mark written without a class).
 
 ### Hyperlink syntax
 

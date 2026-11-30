@@ -8,7 +8,9 @@ the YAML config block (with `layout`), edge IDs `eN@`, double quotes around ever
 one color class per node and one edge class per source node (six Okabe-Ito colors in node
 declaration order, cycling), the four
 section comments, the label-convention comment, the three `classDef crud*` lines, and the
-three-line change-mark explanation when any CRUD class is used. From each `click` target it
+three-line change-mark explanation when any CRUD class is used. The `crud*` class is the only
+source of a node's change mark: any mark the skill wrote in a label is dropped, and each CRUD
+node gets the label mark its class decides (✨&nbsp;<b>…</b>, ♻️&nbsp;…, 🗑️&nbsp;<s>…</s>). From each `click` target it
 marks linked nodes that are not the file itself with `class … srcFile` (apply_hover.py draws
 their file name) and, for a node that is the file itself, drops the extension when
 dependency.nodeNameFormat.fileExtensions is false. When dependency.faintNonUsageEdges is on, an edge
@@ -58,7 +60,10 @@ CRUD = [
     "  classDef crudDelete stroke-dasharray:5 10,color:#6B7280",
 ]
 EDGE = re.compile(r"^(\s*)([A-Za-z_]\w*)\s*-->\s*\|([^|]*)\|\s*([A-Za-z_]\w*)\s*$")
-CRUD_CLASS = re.compile(r"^\s*class\s+\S+\s+crud(Create|Update|Delete)\s*$")
+CRUD_CLASS = re.compile(r"^\s*class\s+(\S+)\s+crud(Create|Update|Delete)\s*$")
+CRUD_LABEL = {"Create": "✨&nbsp;<b>{}</b>", "Update": "♻️&nbsp;{}", "Delete": "🗑️&nbsp;<s>{}</s>"}
+MARK = re.compile(r"^(?:✨|♻️?|🗑️?)(?:&nbsp;|\s)*")
+SUBGRAPH = re.compile(r"^\s*subgraph\s+(\w+)")
 NODE = re.compile(r"^\s*([A-Za-z_]\w*)")
 DECL = re.compile(r'^(\s*)(\w+)(?:@\{\s*label:\s*"(.*)"\s*\}|\["(.*)"\])?\s*$')
 FILE_EXTENSIONS = "dependency.nodeNameFormat.fileExtensions"
@@ -79,6 +84,43 @@ class BuildError(Exception):
 
 def class_base(node_id):
     return node_id[0].lower() + node_id[1:]
+
+
+def mark_changes(declarations, crud):
+    """Write each node's change mark from its `crud*` class alone, so a label can never disagree
+    with its class (bug crud-class-without-label-marker). Returns the declarations."""
+    kinds = {}
+    for line in crud:
+        ids, kind = CRUD_CLASS.match(line).groups()
+        for node in ids.split(","):
+            if kinds.setdefault(node, kind) != kind:
+                raise BuildError("한 노드에 서로 다른 변경 표시: " + node)
+    out, seen = [], set()
+    for line in declarations:
+        m = DECL.match(line)
+        group = SUBGRAPH.match(line)
+        if group:
+            seen.add(group.group(1))  # a marked group keeps only its class, as before
+        if not m or STRUCTURE.match(line):
+            out.append(line)
+            continue
+        indent, node = m.group(1), m.group(2)
+        label = m.group(3) or m.group(4) or node
+        bare = MARK.sub("", label, count=1)
+        if bare != label:  # the skill wrote a mark itself
+            inner = re.fullmatch(r"<(b|s)>(.*)</\1>", bare)
+            bare = inner.group(2) if inner else bare
+        if node in kinds:
+            seen.add(node)
+            out.append(indent + node + '@{ label: "' + CRUD_LABEL[kinds[node]].format(bare) + '" }')
+        elif bare != label:
+            out.append(indent + node + ('@{ label: "' + bare + '" }' if bare != node else ""))
+        else:
+            out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    # a CRUD node met only in edges still needs a declaration to carry its label
+    return out + ["  " + n + '@{ label: "' + CRUD_LABEL[k].format(n) + '" }' for n, k in kinds.items() if n not in seen]
 
 
 def label_sources(declarations, clicks, file_extensions):
@@ -142,6 +184,7 @@ def build(fence_lines, layout, file_extensions=True, faint_edges=False, link_sty
     if not edges:
         raise BuildError("엣지가 없음")
 
+    declarations = mark_changes(declarations, crud)
     declarations, marked = label_sources(declarations, clicks, file_extensions)
     nodes = list(dict.fromkeys(declared + edge_nodes))
     while declarations and not declarations[-1].strip():

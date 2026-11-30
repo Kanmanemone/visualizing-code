@@ -151,7 +151,8 @@ Before saving, fix every violation:
 
 1. No invented component, group, dependency, responsibility, change, or link.
 2. Diagram is the basic form expected by `build_diagram.py`; no generated config,
-   edge IDs, color classes, comments, or CRUD definitions were handwritten.
+   edge IDs, color classes, comments, CRUD definitions, or label change marks
+   were handwritten; a change is written only as its `class <Id> crud*` line.
 3. Static views have no change marks; dynamic views mark exactly stated changes.
 4. Node-name settings affect only their verified fact and only Dependency labels.
 5. Responsibility covers every visible group/element; consolidation meets its

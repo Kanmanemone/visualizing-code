@@ -8,7 +8,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).parents[2] / ".agents/skills/generating-architecture-views/scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from build_diagram import build  # noqa: E402
+from build_diagram import BuildError, build  # noqa: E402
 from hover.settings import load_settings, strip_json_comments  # noqa: E402
 
 
@@ -34,7 +34,57 @@ class CrudLegendTest(unittest.TestCase):
                 self.assertEqual(1, result.count(LEGEND))
 
 
-FAINT = ["flowchart LR", "  A", "  B", "  C", "", "  A -->|호출| B", "  A -->|생성| C",
+class ChangeMarkLabelTest(unittest.TestCase):
+    """The crud class alone decides a node's label mark (bug crud-class-without-label-marker)."""
+
+    def test_class_alone_marks_the_label(self):
+        # the escaped input: classes written, label marks left out
+        lines = ["flowchart LR", "  MemoChatBar", "  MemoEditorActionBar", "  Kept",
+                 "  Fn@{ label: \"fun&nbsp;fn()\" }", "", "  MemoChatBar -->|대체| MemoEditorActionBar",
+                 "  Fn -->|호출| Kept", "  class MemoChatBar crudCreate", "  class MemoEditorActionBar crudDelete",
+                 "  class Fn crudUpdate"]
+        result = build(lines, "")
+
+        self.assertIn('  MemoChatBar@{ label: "✨&nbsp;<b>MemoChatBar</b>" }', result)
+        self.assertIn('  MemoEditorActionBar@{ label: "🗑️&nbsp;<s>MemoEditorActionBar</s>" }', result)
+        self.assertIn('  Fn@{ label: "♻️&nbsp;fun&nbsp;fn()" }', result)
+        self.assertIn("  Kept", result)
+
+    def test_written_marks_are_replaced_by_the_class(self):
+        lines = ["flowchart LR", '  A@{ label: "✨&nbsp;<b>A</b>" }', '  B@{ label: "🗑️&nbsp;<s>B</s>" }',
+                 "", "  A -->|호출| B", "  class A crudCreate"]
+        result = build(lines, "")
+
+        self.assertIn('  A@{ label: "✨&nbsp;<b>A</b>" }', result)
+        self.assertIn("  B", result)  # a mark without a class is dropped
+        self.assertFalse(any(line.startswith("  B@") for line in result))
+
+    def test_linked_node_keeps_the_mark_inside_the_link(self):
+        lines = BASE + ["", "  class A crudCreate", '  click A "../a/A.kt" "A.kt"']
+
+        self.assertIn('  A@{ label: "<a href=\'../a/A.kt\'>✨&nbsp;<b>A</b></a>" }', build(lines, ""))
+
+    def test_list_class_and_undeclared_node_are_marked(self):
+        lines = BASE + ["  A -->|호출| C", "", "  class A,C crudCreate"]
+        result = build(lines, "")
+
+        self.assertIn('  A@{ label: "✨&nbsp;<b>A</b>" }', result)
+        self.assertIn('  C@{ label: "✨&nbsp;<b>C</b>" }', result)
+
+    def test_marked_group_keeps_only_its_class(self):
+        lines = ["flowchart LR", '  subgraph G["g"]', "    A", "  end", "  B", "", "  A -->|호출| B",
+                 "  class G crudUpdate"]
+        result = build(lines, "")
+
+        self.assertIn("  class G crudUpdate", result)
+        self.assertFalse(any(line.strip().startswith("G@") for line in result))
+
+    def test_two_kinds_on_one_node_fail(self):
+        with self.assertRaises(BuildError):
+            build(BASE + ["", "  class A crudCreate", "  class A crudDelete"], "")
+
+
+FAINT =["flowchart LR", "  A", "  B", "  C", "", "  A -->|호출| B", "  A -->|생성| C",
          "  B -->|생성·호출| C", "  C -->|타입 참조| B"]
 FAINT_LINE = "옅은 간선: 사용 외 의존 (생성·전달 등)"
 
@@ -175,13 +225,14 @@ class SourceFileTagTest(unittest.TestCase):
         "flowchart LR",
         '  Memo_kt@{ label: "Memo.kt" }',
         "  Memo",
-        '  save@{ label: "✨&nbsp;<b>save()</b>" }',
+        '  save@{ label: "save()" }',
         "  Plain",
         "",
         "  Memo_kt -->|선언| Memo",
         "  Memo -->|호출| save",
         "  save -->|호출| Plain",
         "",
+        "  class save crudCreate",
         '  click Memo_kt "../src/Memo.kt" "Memo.kt"',
         '  click Memo "../src/Memo.kt" "Memo.kt"',
         '  click save "https://example.com/blob/main/src/Store.kt#L10" "Store.kt"',

@@ -154,11 +154,11 @@ Basic Dependency:
 ```mermaid
 flowchart LR
   subgraph Search["search"]
-    SearchViewModelKt@{ label: "♻️&nbsp;SearchViewModel.kt" }
+    SearchViewModelKt@{ label: "SearchViewModel.kt" }
   end
   subgraph Data["data"]
-    LegacySearchApiKt@{ label: "🗑️&nbsp;<s>LegacySearchApi.kt</s>" }
-    SearchRepositoryKt@{ label: "✨&nbsp;<b>SearchRepository.kt</b>" }
+    LegacySearchApiKt@{ label: "LegacySearchApi.kt" }
+    SearchRepositoryKt@{ label: "SearchRepository.kt" }
     subgraph Remote["remote"]
       SearchRemoteDataSourceKt@{ label: "SearchRemoteDataSource.kt" }
     end
