@@ -17,12 +17,12 @@ When upgrading, move the previous sequence skill folder and its Claude link outs
 > [!CAUTION]
 > **Install only the skill folders under [`.agents/skills/`](.agents/skills/) — do NOT copy this whole project.**
 
-There are four skills; each works on its own, except that `revealing-code-step-by-step` reads the views `generating-architecture-views` makes. "Optional add-ons" below explains them in detail.
+There are four skills. `generating-sequence-diagrams` has a one-way dependency on `revealing-code-step-by-step` for shared code analysis, while `revealing-code-step-by-step` also works standalone on directly specified files, declarations, line ranges, or pasted snippets without needing an architecture view. "Optional add-ons" below explains them in detail.
 
-- **[`generating-sequence-diagrams`](.agents/skills/generating-sequence-diagrams/)** — Draw calls, branches, loops and returns from a description or source code.
+- **[`generating-sequence-diagrams`](.agents/skills/generating-sequence-diagrams/)** — Draw calls, branches, loops and returns from a description or source code. Code-based requests produce both the sequence diagram and a stepwise code document; description-based requests produce only the sequence diagram. When copying manually, copy `revealing-code-step-by-step` alongside it.
 - **[`generating-architecture-views`](.agents/skills/generating-architecture-views/)** — Draws a structural view of a system — components, groups, dependencies — with each component's responsibility and links to its source. Uses Python 3.9+ (optional) for hover panels.
 - **[`exporting-markdown-diagrams`](.agents/skills/exporting-markdown-diagrams/)** — Turns a diagram in a Markdown file into SVG/PNG, or the whole file into PDF/PNG, through bundled scripts. Needs Node.js; its npm packages are installed into its `scripts/` folder by the install command, or by the skill on first use.
-- **[`revealing-code-step-by-step`](.agents/skills/revealing-code-step-by-step/)** — Walks through the code behind a structural view one layer at a time, from a plain-language situation to the original source. Needs Python 3.9+ and a view made by `generating-architecture-views`.
+- **[`revealing-code-step-by-step`](.agents/skills/revealing-code-step-by-step/)** — Walks through code one layer at a time from an architecture view or directly specified source files/ranges. Needs Python 3.9+ and installs independently.
 
 Install them either way below, then run one (see "Running a skill").
 
@@ -55,19 +55,19 @@ if ($t) { mkdir -Force .agents\skills, .claude\skills >$null; foreach ($s in (di
 if ((Test-Path .agents\skills\exporting-markdown-diagrams\scripts) -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { npm.cmd ci --no-audit --no-fund --prefix .agents\skills\exporting-markdown-diagrams\scripts }
 ```
 
-#### 2. `generating-sequence-diagrams`
+#### 2. `generating-sequence-diagrams` (includes `revealing-code-step-by-step`)
 
 **macOS / Linux**
 
 ```bash
-t=; curl -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz && mkdir -p .agents && t=$(mktemp -d .agents/visualizing-code-tmp.XXXXXX) && { tar -xzf z.tgz -C "$t" --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams || { rm -rf "$t"; t=; }; }; rm -f z.tgz
+t=; curl -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz && mkdir -p .agents && t=$(mktemp -d .agents/visualizing-code-tmp.XXXXXX) && { tar -xzf z.tgz -C "$t" --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams visualizing-code-main/.agents/skills/revealing-code-step-by-step || { rm -rf "$t"; t=; }; }; rm -f z.tgz
 if [ -n "$t" ]; then mkdir -p .agents/skills .claude/skills; for s in $(ls "$t"); do if [ -d .agents/skills/$s ]; then mkdir -p .agents/skills-backup && mv .agents/skills/$s .agents/skills-backup/$s-$(date +%Y%m%d%H%M%S); fi; mv "$t/$s" .agents/skills/$s && ln -sfn ../../.agents/skills/$s .claude/skills/$s; done; rm -rf "$t"; fi
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-$t = $null; curl.exe -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz; if ($?) { $t = (mkdir ".agents\visualizing-code-tmp-$(New-Guid)").FullName; tar -xzf z.tgz -C $t --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams; if (!$?) { rmdir -Recurse $t; $t = $null }; del z.tgz }
+$t = $null; curl.exe -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz; if ($?) { $t = (mkdir ".agents\visualizing-code-tmp-$(New-Guid)").FullName; tar -xzf z.tgz -C $t --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams visualizing-code-main/.agents/skills/revealing-code-step-by-step; if (!$?) { rmdir -Recurse $t; $t = $null }; del z.tgz }
 if ($t) { mkdir -Force .agents\skills, .claude\skills >$null; foreach ($s in (dir $t -Directory).Name) { if (Test-Path .agents\skills\$s) { mkdir -Force .agents\skills-backup >$null; move .agents\skills\$s .agents\skills-backup\$s-$(Get-Date -f yyyyMMddHHmmss) }; move $t\$s .agents\skills\$s; cmd /c "rmdir .claude\skills\$s 2>nul & (mklink /D .claude\skills\$s ..\..\.agents\skills\$s 2>nul || mklink /J .claude\skills\$s .agents\skills\$s) >nul" }; rmdir -Recurse $t }
 ```
 

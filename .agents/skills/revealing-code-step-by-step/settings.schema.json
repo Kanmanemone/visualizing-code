@@ -15,7 +15,7 @@
       "type": "relativePath",
       "base": "viewFileDir",
       "default": ".",
-      "description": "결과를 만들 위치 (구조 뷰 파일 폴더 기준 상대 경로, 그 안에 <slug>.stages/ 폴더가 생김)",
+      "description": "결과를 만들 위치 (구조 뷰 폴더 또는 직접 입력 기준 폴더 기준 상대 경로, 그 안에 <slug>.stages/ 폴더가 생김)",
       "tokenImpact": {
         "*": "[0]"
       }

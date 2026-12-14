@@ -7,85 +7,40 @@ description: Generate sequence diagrams from a process description or code using
 
 ## Settings
 
-Run scripts from the project root by full path. Find Python 3.9+ once: on Windows
-try `python`, `py -3`, `python3`; elsewhere try `python3`, `python`, `py -3`.
-Run `scripts/read_settings.py` fresh every time. Do not edit settings or parse
-settings.jsonc yourself. A value in the current request overrides settings for that request.
+Run scripts from the project root by full path (`python`, `py -3`, `python3` on Windows; `python3`, `python`, `py -3` elsewhere). Run `scripts/read_settings.py` fresh every time; never edit `settings.jsonc`. Per-request overrides apply only to that request. If the script fails, use `settings.schema.json` defaults and add `⚙️ 설정 안내: settings.jsonc 설정 스크립트를 실행하지 못해 모든 값을 기본값으로 사용`. Append all script notices unchanged.
 
-If the script cannot run, read the defaults from settings.schema.json and add:
-`⚙️ 설정 안내: settings.jsonc 설정 스크립트를 실행하지 못해 모든 값을 기본값으로 사용`.
-Append the script's notice lines unchanged to the chat response.
+The Control Flow and Messages sections use controlFlow.display and messages.display independently (hidden, plain, collapsed, expanded). The hover.enabled switch affects the popup only. The generator derives links and hover content from the visible sections.
 
 ## Request classification
 
-- A follow-up or an explicit update to an existing sequence is regeneration and keeps its slug.
-- A self-contained process request is new.
-- An unrelated new request whose sequence filename exists uses `-2`, `-3`, etc.
-- If conversation context cannot distinguish these, ask before touching a file.
+- Follow-up/update to an existing sequence → regeneration (keep slug/path).
+- Self-contained request → new; unrelated filename collision → `-2`, `-3`, etc.
+- Ask if ambiguous before touching files.
 
 ## Analyze the flow once
 
-For a codebase request, inspect the code first and ground each step in source
-evidence. Establish participants, caller and receiver, ordered calls and
-returns, state changes and control flow before choosing output syntax.
-Keep the same facts and order across renderers. No intermediate file is needed.
+- **Code / pasted snippet**: stay strictly inside the user-specified scope; ask only for missing scope without reading unrelated files. Prepare and abstract **once** via `revealing-code-step-by-step/scripts/stages.py prepare-source` + `build` to get the confirmed tree and stepwise code doc.
+- **Complete description**: skip code prep and never link workspace files. Build an event tree with unique event IDs and sentence refs, validate via `stages.py` (`validate_description_tree`), and pass the confirmed tree to Stage 3 (`scripts/interactions.py`, `references/interactions.md`).
 
-- Use only stated or clearly implied participants, messages, returns, branches,
-  loops, and exception handling. Never invent scaffolding to complete the story.
-- Preserve real identifiers exactly. Write invented actor/behavior names and
-  comments in the user's language; for scripts without letter case, use
-  `snake_case` for invented multi-word names.
-- Keep explanations and state changes separate from short message labels.
-  Only draw self-calls for real calls to the same participant.
-- Generate a faithfully large flow when requested. Do not truncate it, warn about
-  length, or propose splitting it.
-- If caller direction or a structural condition is ambiguous, ask one targeted
-  question. Do not ask about cosmetic naming or ordering.
+Keep the same confirmed tree and occurrence order across renderers:
+- Include only stated or evidenced participants, messages, returns, branches, loops, and exceptions; never invent scaffolding, out-of-scope implementations, or participants from internal state variables.
+- Summarize conditions and actions in natural language rather than dumping raw code formulas into labels or notes; preserve real identifiers where needed (`snake_case` for invented names in caseless scripts). Separate state/notes from short labels; draw self-calls only for real self-calls. Never truncate large flows or propose splitting.
+- Ask one targeted question only when caller/receiver or ordering is missing (FR-007). If only a concrete implementation is unresolved, proceed and mark that field unresolved.
 
 ## Render and check
 
-Resolve `diagram.renderer` from this request first, then the resolved settings.
-A request for native Mermaid selects `mermaid`, a request for ZenUML
-selects `zenuml`. Do not persist overrides. Read only the selected reference.
+Resolve `diagram.renderer` from request first, then settings (`mermaid` or `zenuml`). Read only the selected reference:
+- `mermaid` — [Mermaid sequence syntax](references/mermaid.md) (`sequenceDiagram`; skip ZenUML-only syntax checks).
+- `zenuml` — [ZenUML syntax](references/syntax.md) (`zenuml`).
 
-- `mermaid` — [Mermaid sequence syntax](references/mermaid.md). Begin with
-  `sequenceDiagram`. Ignore `diagram.style`. Skip all ZenUML finishing scripts,
-  comment checks and CSS.
-- `zenuml` — [ZenUML syntax](references/syntax.md). Begin with `zenuml`.
-  Follow its nesting and comment rules and run its finishing steps after saving.
-
-Check that every event is supported, directions and nesting match the flow,
-and the selected syntax is valid. Correct omissions and invented details.
-Write exactly one fenced `mermaid` block with the selected first line.
-With no filesystem, return only that block and skip logging.
+Verify all events, directions, nesting, and syntax; fix omissions/inventions before saving. Always emit the final document through `scripts/generate.py` using the JSON payload contract in [references/interactions.md](references/interactions.md) so folding controls, hover, and evaluations are included (never hand-write a bare fence when Python can run). Without filesystem access, pass `--no-fs` and return only the output.
 
 ## Save and log
 
-1. Save new diagrams as `.visualizing-code/<slug>.sequence.md` using a short
-   English kebab-case slug. For collisions use `<slug>-2.sequence.md`, etc.
-   Ensure `.visualizing-code/` is ignored once in the project .gitignore.
-   Regeneration replaces the entire target at its original path, including
-   legacy `.zenuml/<slug>.md` files, even when changing renderer. Never move
-   unrelated files or carry a previous style block into a fresh fence.
-2. Complete any finishing steps for the selected syntax before logging.
-3. Write only the relevant-turn request summary to a temporary UTF-8 text file.
-4. Resolve the log as `<log.directory>/<output filename>`, then run
-   `append_feedback.py <output> <resolved log path> <request file>
-   --mode=<new|append>`. Use `new` for initial/colliding requests and `append`
-   for regeneration. The helper consumes the request file and copies the saved
-   output verbatim; do not reproduce it yourself on success.
-5. If the helper fails, read
-   [references/feedback-log.md](references/feedback-log.md) and preserve the
-   existing append-only contract manually.
-6. Reply with only the relative file link and any required notices.
-
-The request summary gathers every turn since the previous round that shaped the
-diagram, including clarification, and omits unrelated talk. Changing
-`log.directory` never moves old logs; regeneration starts Round 1 when no log
-exists at the current location.
+1. Save new files as `.visualizing-code/<slug>.sequence.md` (kebab-case; `-2`, `-3` on collision; ensure `.visualizing-code/` is in `.gitignore`). Regeneration replaces the original path (including legacy `.zenuml/<slug>.md`) without carrying old style blocks.
+2. Run selected finishing steps, then write the relevant-turn summary to a temp UTF-8 file and run `append_feedback.py <output> <log.directory>/<filename> <request file> --mode=<new|append>` once on success (fallback: [references/feedback-log.md](references/feedback-log.md)).
+3. Reply with only the result file link(s) and required notices (code requests: sequence + stepwise code doc; description requests: sequence only).
 
 ## Out of scope
 
-- Non-sequence diagrams.
-- Converting unrelated diagram formats. Switching sequence renderers is supported.
-- Rendering an image; the saved Markdown is the primary DSL output.
+- Non-sequence diagrams, unrelated format conversion (switching sequence renderers is supported), and image rendering (Markdown is primary).

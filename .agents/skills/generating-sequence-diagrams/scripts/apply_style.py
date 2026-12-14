@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Add or remove the readable style block at the end of a generated ZenUML Markdown file
-(001 FR-016). The block uses theme-aware code colors, opaque
-comments, a halo behind text, and no size changes, since ZenUML lays text out at fixed sizes.
+"""Add or remove the readable style block at the end of a generated sequence Markdown file
+(001 FR-016, FR-018). Applies theme-aware text halo for both Mermaid sequenceDiagram and ZenUML
+(plus code colors and spacing for ZenUML).
 
-Usage: python3 apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|zenuml-default]
+Usage: python3 apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|default]
 --style is a value the request itself states; otherwise diagram.style in settings.jsonc decides.
 Requires Python 3.9+, standard library only. Never touches the diagram code fence.
 """
@@ -53,15 +53,49 @@ svg:has(> .frame-border-inner) { color-scheme: light dark; }
 
 </details>
 """
-EXISTING = re.compile(r'\n*<details class="zenuml-style">.*?</details>\n*', re.S)
+MERMAID_BLOCK = """<details class="mermaid-style">
+<summary>이 문서에 적용되지 못한 &lt;style&gt; 코드</summary>
+
+<style>
+.mermaid-style { display: none; }
+svg[aria-roledescription="sequence"] { color-scheme: light dark; }
+.vscode-light svg[aria-roledescription="sequence"] { color-scheme: light; }
+.vscode-dark svg[aria-roledescription="sequence"] { color-scheme: dark; }
+svg[aria-roledescription="sequence"] :is(.messageText, .loopText, .labelText, .noteText) {
+  paint-order: stroke !important; stroke: light-dark(#fff, #1e1e1e) !important; stroke-width: 4px !important; stroke-linejoin: round !important;
+}
+</style>
+
+</details>
+"""
+EXISTING = re.compile(r'\n*<details class="(?:zenuml|mermaid)-style">.*?</details>\n*', re.S)
+INLINE_READABLE = re.compile(r'\n?/\* readable-style:start \*/.*?/\* readable-style:end \*/\n?', re.S)
+PREVIEW_STYLE_END = re.compile(r'(<details class="seq-preview-style">.*?)(</style>)', re.S)
+
+
+def _extract_css(block):
+    m = re.search(r"<style>\n(.*?)\n</style>", block, re.S)
+    return m.group(1) if m else ""
 
 
 def apply(text, style):
-    """text uses \n line ends. Returns it without any style block, plus the block for readable ZenUML."""
-    text = EXISTING.sub("\n", text).rstrip("\n") + "\n"
-    if not re.search(r"^```mermaid[ \t]*\nzenuml[ \t]*$", text, re.M):
+    """text uses \n line ends. Returns it without any style block, plus the matching block when readable."""
+    text = EXISTING.sub("\n", text)
+    text = INLINE_READABLE.sub("\n", text).rstrip("\n") + "\n"
+    if style != "readable":
         return text
-    return text + "\n" + BLOCK if style == "readable" else text
+    if re.search(r"^```mermaid[ \t]*\nzenuml[ \t]*$", text, re.M):
+        chosen = BLOCK
+    elif re.search(r"^```mermaid[ \t]*\nsequenceDiagram[ \t]*$", text, re.M):
+        chosen = MERMAID_BLOCK
+    else:
+        return text
+    # Merge into existing seq-preview-style so the document has only one trailing <details> style block.
+    if PREVIEW_STYLE_END.search(text):
+        css_body = _extract_css(chosen)
+        snippet = f"\n/* readable-style:start */\n{css_body}\n/* readable-style:end */\n"
+        return PREVIEW_STYLE_END.sub(lambda m: m.group(1).rstrip("\n") + snippet + m.group(2), text, count=1)
+    return text + "\n" + chosen
 
 
 def main():
@@ -79,7 +113,7 @@ def main():
                 print(notice("명령줄 `" + KEY + "` 값이 허용되지 않아 설정 값 사용"))
             args.remove(arg)
     if len(args) != 1:
-        print("usage: apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|zenuml-default]", file=sys.stderr)
+        print("usage: apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|default]", file=sys.stderr)
         return 2
     path = Path(args[0])
     try:

@@ -1,4 +1,4 @@
-Write the first scene of a gradual code walkthrough. You have never seen the real source.
+Write the first scene of a gradual code walkthrough for an architecture-view input (`prepare <view>`). Do not run this prompt for direct source inputs (`prepare-source`); those use only the user-stated situation or omit stage 1. You have never seen the real source.
 
 Read only this file, in as many parts as needed. Write only the listed paths. Do not read other
 files, search the project, or browse. Internal paths end in .kt for workflow compatibility;

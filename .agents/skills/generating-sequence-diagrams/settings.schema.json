@@ -29,13 +29,73 @@
       "type": "enum",
       "values": [
         "readable",
-        "zenuml-default"
+        "default"
       ],
       "default": "readable",
-      "description": "ZenUML 전용 스타일 (읽기 쉽게 다듬거나 원래 모양 유지)",
+      "description": "시퀀스 읽기 스타일 (Mermaid·ZenUML 공통 — 라이트/다크 글자 테두리 등 적용 또는 기본 렌더링)",
       "tokenImpact": {
         "readable": "[0]",
-        "zenuml-default": "[0]"
+        "default": "[0]"
+      }
+    },
+    {
+      "key": "diagram.controlLabels",
+      "type": "enum",
+      "values": [
+        "plain",
+        "standard"
+      ],
+      "default": "plain",
+      "description": "제어 블록 키워드 표기 (plain: when/if/while/parallel, standard: alt/opt/loop/par)",
+      "tokenImpact": {
+        "plain": "[0]",
+        "standard": "[0]"
+      }
+    },
+    {
+      "key": "controlFlow.display",
+      "type": "enum",
+      "values": [
+        "hidden",
+        "plain",
+        "collapsed",
+        "expanded"
+      ],
+      "default": "collapsed",
+      "description": "Rationale - Control Flow 섹션을 어떻게 보여줄지",
+      "tokenImpact": {
+        "hidden": "[-]",
+        "plain": "[0]",
+        "collapsed": "[0]",
+        "expanded": "[0]"
+      }
+    },
+    {
+      "key": "messages.display",
+      "type": "enum",
+      "values": [
+        "hidden",
+        "plain",
+        "collapsed",
+        "expanded"
+      ],
+      "default": "collapsed",
+      "description": "Rationale - Messages 섹션을 어떻게 보여줄지",
+      "tokenImpact": {
+        "hidden": "[-]",
+        "plain": "[0]",
+        "collapsed": "[0]",
+        "expanded": "[0]"
+      }
+    },
+    {
+      "key": "hover.enabled",
+      "type": "boolean",
+      "default": true,
+      "description": "다이어그램 간선이나 제어 블록에 마우스를 올렸을 때 뜨는 창(hover 패널) 기능을 켤지 (VS Code Markdown 미리보기 전용)",
+      "tokenImpact": {
+        "true": "[0]",
+        "false": "[0]"
       }
     }
   ]

@@ -1,6 +1,6 @@
 ---
 name: revealing-code-step-by-step
-description: Reveal the source code behind the nodes of an existing architecture view (*.architecture.md) one scope at a time, from a plain-language outline to the exact code. Use when the user asks to walk through or unfold a view's code step by step (e.g. "구조 뷰 코드를 단계별로 보여줘", "펼쳐서 보여줘", "차근차근 보여줘"). Not for creating diagrams, and not for explaining code without such a view.
+description: Reveal source code one scope at a time from an architecture view (*.architecture.md) or directly specified files, declarations, line ranges, or pasted snippets. Use when asked to walk through or unfold code step by step (e.g. "구조 뷰 코드를 단계별로 보여줘", "이 함수를 단계별로 보여줘", "펼쳐서 보여줘"). Not for creating diagrams.
 ---
 
 # Revealing Code Step by Step
@@ -25,8 +25,12 @@ Run `<python> <this skill's directory>/scripts/stages.py <command> …` from the
 ### 1. Prepare
 
 ```text
-prepare <view file> [--show=<nicknames>] [--hide=<nicknames>] [--output-dir=<path>] [--pick=<id>:<n>,...] [--base=<rev> [--head=<rev>]]
+prepare        <view file>    [--show=<nicknames>] [--hide=<nicknames>] [--output-dir=<path>] [--pick=<id>:<n>,...] [--base=<rev> [--head=<rev>]]
+prepare-source <request.json> [--show=<nicknames>] [--hide=<nicknames>] [--output-dir=<path>] [--pick=<id>:<n>,...]
 ```
+
+- Prepare each architecture view or direct source input **once** per request. For direct source input (`prepare-source`), pass `slug`, `sourceBase`, `targets` (`path` + optional `declaration`/`lines`, or pasted `code`), and optional `situation`; never read files outside `sourceBase` or synthesize a responsibility line.
+- For `prepare-source`, skip Stage 1 (`stage1_prompt` is `null`): if `situation` was given, it is already written; otherwise stage 1 is omitted.
 
 - Add `--hide`/`--show` (comma-separated stage nicknames) or `--output-dir` only when the request itself asks for it (e.g. "이번엔 펼치기 단계는 빼고", "결과는 ./stages에"). Never edit the settings file.
 - Add `--base`/`--head` only when the request names a comparison point; the script then adds stage 0 (what changed) and stage −1 (the code before) to changed nodes and walks removed nodes through their old code. Commit X: `--base=X~1 --head=X`. Branch or PR branch B: `--base=<git merge-base <default branch> B> --head=B`. Uncommitted changes: `--base=HEAD`. If the request names none, add neither and do not ask. Run git in the repository the view's links point to.
@@ -46,7 +50,7 @@ The file already holds the instructions, the stage-1 definition, the target path
 
 ### 3. Outline input
 
-From the scope blocks printed by `prepare`, write the `outline` file once: per node, one array entry per scope in the printed order (innermost first, root last), **one scope per line**.
+From the scope blocks printed by `prepare` or `prepare-source`, write the `outline` file once following [common abstraction rules](references/abstraction.md): per node, one array entry per scope in the printed order (innermost first, root last), **one scope per line**.
 
 ```json
 {"<node id>": [
@@ -54,13 +58,6 @@ From the scope blocks printed by `prepare`, write the `outline` file once: per n
   {"sep": [{"ids": [1, 2, 3], "s": "<sentence>"}, {"ids": [4]}]}
 ]}
 ```
-
-Go through the scopes in order and decide one scope at a time from its lines alone; a folded `⟨#k⟩` means the sentence you already wrote for scope `#k`.
-
-- **`s`** (every scope but the root): what the scope is *for*, one Korean sentence ending in `~한다.`, at most 45 characters. Write the purpose, never a list of what the children do — not "A를 구하고, B를 그리고, C를 비운다." but "불릿이 텍스트와 겹치지 않게 그릴 자리를 마련한다." No comma, no second action joined by `~하고`·`~며`; if it only fits as two actions, find the purpose above them. No identifiers the scope does not show, no `⟨⟩`, not the `책임` line.
-- **`with`** (optional, never on the root): children that open together with this scope because they are short and obvious (plain pass-through arguments, one-line calls). Never a child that uses a name declared in a group still folded, or the reader meets the name before its declaration.
-- **`sep`**: groups of the other children, each kept as one `⟨n. s⟩` and unfolded later — at most 4 per scope. Put children that tell one story in one group, even when they are not adjacent. Each group needs `s` (same rules), except a group of one child scope, which may omit it and reuse that scope's `s`. Aim for groups a reader can take in at once, without splitting what belongs together.
-- Every child number appears exactly once across `with` and `sep`; `=` lines have no number and never go in the outline. Nodes without a block need no entry.
 
 ### 4. Build
 

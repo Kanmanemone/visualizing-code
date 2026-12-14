@@ -38,7 +38,9 @@ function escapeRegExp(value) {
 
 /** CSS of every <style> block in the Markdown, outside fenced code blocks. */
 function documentStyles(markdown) {
-  const prose = markdown.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, "");
+  const prose = markdown
+    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, "")
+    .replace(/<details\s+class="seq-preview-style"[\s\S]*?<\/details>/gi, "");
   return [...prose.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
     .map((m) => m[1].replaceAll("]]>", "]]]]><![CDATA[>"))
     .join("\n")
