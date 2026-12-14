@@ -2,7 +2,7 @@
 
 Read this only when `append_feedback.py` fails or another task cites a log.
 
-Append the saved diagram exactly:
+Append the entire saved document verbatim, including any trailing ZenUML style block. Use its exact filename under the resolved log directory.
 
 ````markdown
 ## Round N — <ISO date>
@@ -10,8 +10,8 @@ Append the saved diagram exactly:
 
 **Response**:
 ```mermaid
-zenuml
-<the generated ZenUML>
+<sequenceDiagram or zenuml>
+<the generated body>
 ```
 ````
 

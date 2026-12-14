@@ -124,3 +124,34 @@ Conditions and arguments support:
 ```
 
 Designates which participant initiates the sequence, when it isn't obvious from message order alone.
+
+## ZenUML generation and finishing
+
+- A call chain is nested according to the syntax reference, using the shallowest
+  nesting that remains correct.
+- Write a state change as a `// comment` on the line above the call that causes
+  it, never as a message to oneself. A branch whose only effect is a state change
+  gets `// → <result>` above its fragment and an empty block (a comment inside an
+  empty block is not drawn). A message label is the function and its arguments
+  (or a short action name); keep explanations in comments. A self-message is only
+  for a real call to one's own function.
+- ZenUML does not wrap notes or reserve their full width. Write long notes as
+  consecutive `//` lines at the same indentation immediately above their target.
+  Break at phrase boundaries and keep identifiers intact.
+  Avoid standalone parentheses and Markdown list markers at the start of a
+  continuation (e.g. keep `+` on the preceding line). ZenUML can hide or
+  merge those lines.
+
+After saving, run the following scripts from this skill’s scripts directory by full path.
+
+1. Run `apply_style.py <output>`; add `--style=<readable|zenuml-default>` only
+   when this request states the look. It adds or removes the style block at the
+   end of the file; never write that block yourself.
+2. For diagrams with comments, run `node check_comments.mjs <output>`
+   using this skill's full script path before logging. It measures the rendered
+   lines with the sibling export skill's local browser. On exit 1, split each
+   reported line to fit its available width, keep it above the same statement,
+   and rerun until it fits. If a single identifier is too wide, preserve it
+   and report the limitation instead of retrying indefinitely. If Node or the renderer is unavailable (exit 2), aim for 36 columns
+   per line (Korean counts as two), shorter near the right edge. Do not install
+   dependencies for this check.

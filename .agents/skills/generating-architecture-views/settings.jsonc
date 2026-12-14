@@ -73,9 +73,9 @@
     "linkStyle": "plain"
   },
   "log": {
-    // 피드백 로그(다시 만들 때마다 요청과 결과를 쌓는 기록)를 저장할 위치 (초기 기본값: ./.zenuml/log)
+    // 피드백 로그(다시 만들 때마다 요청과 결과를 쌓는 기록)를 저장할 위치 (초기 기본값: ./.visualizing-code/log)
     //   허용 [0] 프로젝트 루트 기준 상대 경로, 절대 경로는 안 됨
-    "directory": "./.zenuml/log"
+    "directory": "./.visualizing-code/log"
   },
   "hover": {
     // 노드에 마우스를 올리면 뜨는 창(hover 패널). VS Code Markdown 미리보기 전용이고,

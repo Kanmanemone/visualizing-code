@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL_DIR = Path(__file__).parents[2] / ".agents/skills/generating-zenuml-diagrams"
+SKILL_DIR = Path(__file__).parents[2] / ".agents/skills/generating-sequence-diagrams"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
 from apply_style import BLOCK, apply  # noqa: E402
@@ -52,11 +52,32 @@ class ApplyStyleTest(unittest.TestCase):
             expected = apply(FENCE, load_settings(SKILL_DIR)["values"]["diagram.style"])
             self.assertEqual(expected, path.read_text(encoding="utf-8"))
 
-    def test_shipped_setting_matches_schema_default(self):
+    def test_native_sequence_never_gets_zenuml_style(self):
+        native = "```mermaid\nsequenceDiagram\n    A->>B: go()\n```\n"
+        self.assertEqual(native, apply(native, "readable"))
+        self.assertEqual(native, apply(native + "\n" + BLOCK, "readable"))
+
+    def test_renderer_selection_and_invalid_value_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            schema = (SKILL_DIR / "settings.schema.json").read_text(encoding="utf-8")
+            (root / "settings.schema.json").write_text(schema, encoding="utf-8")
+            key = "diagram.renderer"
+            default = next(o["default"] for o in json.loads(schema)["options"] if o["key"] == key)
+            self.assertEqual(default, load_settings(root)["values"][key])
+            for value in ("mermaid", "zenuml", "invalid"):
+                (root / "settings.jsonc").write_text(
+                    json.dumps({"diagram": {"renderer": value}}), encoding="utf-8")
+                result = load_settings(root)
+                self.assertEqual(default if value == "invalid" else value, result["values"][key])
+                self.assertEqual(value == "invalid", bool(result["notices"]))
+
+    def test_shipped_settings_match_schema_defaults(self):
         options = json.loads((SKILL_DIR / "settings.schema.json").read_text(encoding="utf-8"))["options"]
-        default = next(o["default"] for o in options if o["key"] == "diagram.style")
         shipped = json.loads(strip_json_comments((SKILL_DIR / "settings.jsonc").read_text(encoding="utf-8")))
-        self.assertEqual(default, shipped["diagram"]["style"])
+        for option in options:
+            group, name = option["key"].split(".")
+            self.assertEqual(option["default"], shipped[group][name])
         self.assertEqual([], load_settings(SKILL_DIR)["notices"])
 
 

@@ -1,6 +1,6 @@
 ---
 name: generating-architecture-views
-description: Generate an evidence-based architecture view — a Mermaid dependency diagram plus responsibility and collaboration notes saved as .zenuml/<slug>.architecture.md — from a system description or from code the user points to. Use when asked to show a system's structure, architecture, dependencies, or component relationships (e.g. "구조 보여줘", "의존성 그려줘", "아키텍처 설명해줘"), including what a PR, commit, diff, or refactor added, changed, or removed ("이번 PR에서 구조가 어떻게 바뀌었는지"). Not for runtime sequence or call-order diagrams.
+description: Generate an evidence-based architecture view — a Mermaid dependency diagram plus responsibility and collaboration notes saved as .visualizing-code/<slug>.architecture.md — from a system description or from code the user points to. Use when asked to show a system's structure, architecture, dependencies, or component relationships (e.g. "구조 보여줘", "의존성 그려줘", "아키텍처 설명해줘"), including what a PR, commit, diff, or refactor added, changed, or removed ("이번 PR에서 구조가 어떻게 바뀌었는지"). Not for runtime sequence or call-order diagrams.
 ---
 
 # Generating Architecture Views
@@ -119,7 +119,7 @@ follows its own rule above.
 
 Resolve a link once and reuse it everywhere that name heads an entry:
 
-1. A stated or clearly implied local path, relative to `.zenuml/`; groups use an
+1. A stated or clearly implied local path, relative to the view file’s directory; groups use an
    evident common parent folder.
 2. A stated repository URL; groups use the folder URL.
 3. Otherwise plain text. Never fabricate a path or URL.
@@ -166,7 +166,7 @@ Before saving, fix every violation:
 
 ## Output file
 
-Write `.zenuml/<slug>.architecture.md` with, in order, `### Dependency` and each
+Write `.visualizing-code/<slug>.architecture.md` with, in order, `### Dependency` and each
 visible `### Responsibility` / `### Collaboration` section. Their plain,
 collapsed, and expanded forms follow the template. Apart from section content
 and script additions, add no renderer notes, layout explanations, warnings, or
@@ -185,7 +185,9 @@ Without filesystem access, return the three sections directly and skip saving.
 
 For a completed view, in this order:
 
-1. Write `.zenuml/<slug>.architecture.md`.
+1. Write `.visualizing-code/<slug>.architecture.md` for a new view. Keep the
+   original path on regeneration, including legacy views. Ensure the new output
+   directory is ignored in the project’s .gitignore without duplicating entries.
 2. Run `build_diagram.py <view>`; add `--layout=<value>` only when this request
    names a renderer, and `--file-extensions=<true|false>`,
    `--faint-edges=<true|false>`, or `--link-style=<plain|link>` only for a value

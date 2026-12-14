@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS = Path(__file__).with_name("results.md")
 SKILLS = [
     "generating-architecture-views",
-    "generating-zenuml-diagrams",
+    "generating-sequence-diagrams",
     "exporting-markdown-diagrams",
     "revealing-code-step-by-step",
 ]
@@ -35,8 +35,8 @@ CASES = {
         "OrderService는 InventoryRepository로 재고를 확인하고 PaymentService로 결제한다. "
         "PaymentService는 외부 PG API를 호출하고, 결제가 끝나면 NotificationService가 메일을 보낸다."
     ),
-    "generating-zenuml-diagrams": (
-        "Use the generating-zenuml-diagrams skill. 로그인 흐름을 그려줘. "
+    "generating-sequence-diagrams": (
+        "Use the generating-sequence-diagrams skill. 로그인 흐름을 그려줘. "
         "사용자가 LoginController에 아이디와 비밀번호를 보낸다. "
         "LoginController는 AuthService에 인증을 요청하고, AuthService는 UserRepository에서 사용자를 찾는다. "
         "비밀번호가 맞으면 TokenService가 토큰을 만들어 돌려주고, 틀리면 401을 돌려준다."
@@ -46,9 +46,18 @@ HEADER = ("| label | skill | run | input | cache read | cache write | output | t
           "|---|---|---|---|---|---|---|---|---|---|---|\n")
 
 
+def skill_at_ref(name, ref):
+    if ref and name == "generating-sequence-diagrams":
+        if subprocess.run(["git", "cat-file", "-e", f"{ref}:.agents/skills/{name}"],
+                          cwd=ROOT, capture_output=True).returncode:
+            return "generating-zenuml-diagrams"
+    return name
+
+
 def copy_skills(project, ref):
     for name in RUNTIME_SKILLS:
         if ref:
+            name = skill_at_ref(name, ref)
             archive = subprocess.run(["git", "archive", ref, ".agents/skills/" + name],
                                      cwd=ROOT, capture_output=True, check=True).stdout
             with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -65,6 +74,7 @@ def run_once(skill, prompt, ref, model):
     with tempfile.TemporaryDirectory() as tmp:
         project = Path(tmp)
         copy_skills(project, ref)
+        prompt = prompt.replace(skill, skill_at_ref(skill, ref))
         start = time.time()
         command = ["claude", "-p", prompt, "--output-format", "json",
                    "--no-session-persistence", "--permission-mode", "acceptEdits",
@@ -75,7 +85,9 @@ def run_once(skill, prompt, ref, model):
             command,
             cwd=project, capture_output=True, text=True, encoding="utf-8")
         seconds = time.time() - start
-        output_paths = list((project / ".zenuml").glob("*.md"))
+        legacy = (project / ".claude/skills/generating-zenuml-diagrams").is_dir()
+        folder = project / (".zenuml" if legacy else ".visualizing-code")
+        output_paths = list(folder.glob("*.md"))
         outputs = len(output_paths)
         valid = outputs == 1
         if valid:
@@ -83,9 +95,12 @@ def run_once(skill, prompt, ref, model):
             if skill == "generating-architecture-views":
                 required = ("### Dependency", "### Responsibility", "### Collaboration", "```mermaid")
             else:
-                required = ("```mermaid", "zenuml")
-            valid = all(value in output for value in required)
-        logs = list((project / ".zenuml" / "log").glob("*.md"))
+                required = ("```mermaid",)
+                valid = (legacy or output_paths[0].name.endswith(".sequence.md")) and (
+                    output.startswith(("```mermaid\nsequenceDiagram\n", "```mermaid\nzenuml\n"))
+                )
+            valid = valid and all(value in output for value in required)
+        logs = list((folder / "log").glob("*.md"))
         valid = valid and len(logs) == 1 and "## Round 1" in logs[0].read_text(encoding="utf-8")
         outputs = 1 if valid else 0
     data = json.loads(proc.stdout)
@@ -105,7 +120,7 @@ def run_once(skill, prompt, ref, model):
 
 
 def skill_text(name, ref):
-    path = f".agents/skills/{name}/SKILL.md"
+    path = f".agents/skills/{skill_at_ref(name, ref)}/SKILL.md"
     if ref:
         return subprocess.run(
             ["git", "show", f"{ref}:{path}"], cwd=ROOT, capture_output=True,

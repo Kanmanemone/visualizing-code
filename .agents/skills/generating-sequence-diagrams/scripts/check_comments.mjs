@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 const exporter = new URL("../../exporting-markdown-diagrams/scripts/", import.meta.url);
 const require = createRequire(new URL("package.json", exporter));
 const md = fs.readFileSync(process.argv[2], "utf8");
+if (/^```mermaid\r?\nsequenceDiagram\s/m.test(md)) process.exit(0);
 const code = md.match(/^```mermaid\r?\nzenuml\r?\n([\s\S]*?)^```/m)?.[1];
 if (!code) throw new Error("Expected a Mermaid ZenUML fence");
 if (!/^\s*\/\//m.test(code)) process.exit(0);
