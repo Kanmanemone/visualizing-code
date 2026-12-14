@@ -73,7 +73,7 @@
 4. **Given** 설정 파일이 없거나 두 옵션이 모두 `plain`인 상태, **When** 구조 뷰가 생성되면, **Then** 산출물은 이 기능 도입 전과 똑같다.
 5. **Given** `dependency.renderer`를 `elk`로 정한 설정, **When** 사용자가 렌더러를 말하지 않고 구조 뷰를 요청하면, **Then** Dependency 다이어그램의 YAML 설정(`config.layout`)에 elk 렌더러 지정이 들어간다. `default`로 정하면 렌더러 지정이 들어가지 않고, 요청에서 다른 렌더러를 직접 밝히면 그 요청에서는 요청한 렌더러가 쓰인다.
 6. **Given** 이미 생성된 구조 뷰가 있는 상태에서 사용자가 설정을 바꾼 뒤, **When** 그 구조 뷰의 재생성을 요청하면, **Then** 새 산출물에 바뀐 설정이 적용된다(설정을 바꾸기만 해서는 기존 파일이 고쳐지지 않는다).
-7. **Given** 피드백 로그 저장 위치(`log.directory`)를 `./docs/architecture-logs`로 정한 설정, **When** 구조 뷰가 생성·재생성되면, **Then** 로그가 프로젝트 루트 아래 `docs/architecture-logs/<slug>.architecture.md`에 만들어지고 이어 쓰이며, 폴더가 없으면 새로 만든다. 배포된 그대로의 설정이면 로그 위치(`.zenuml/log/<slug>.architecture.md`)는 이 기능 도입 전과 같다.
+7. **Given** 피드백 로그 저장 위치(`log.directory`)를 `./docs/architecture-logs`로 정한 설정, **When** 구조 뷰가 생성·재생성되면, **Then** 로그가 프로젝트 루트 아래 `docs/architecture-logs/<slug>.architecture.md`에 만들어지고 이어 쓰이며, 폴더가 없으면 새로 만든다. 배포된 그대로의 설정이면 로그 위치(`<log.directory>/<slug>.architecture.md`)는 이 기능 도입 전과 같다.
 8. **Given** 클래스 `aaa`, 함수 `bbb`, 프로퍼티 `ccc`, 파일 `ddd.kt`가 확인된 설명, **When** 종류 표시어/함수 괄호 설정을 각각 `true/true`, `false/true`, `true/false`, `false/false`로 바꿔 구조 뷰를 생성하면, **Then** 노드 이름은 각각 `class aaa`·`fun bbb()`·`val ccc`·`ddd.kt`, `aaa`·`bbb()`·`ccc`·`ddd`, `class aaa`·`fun bbb`·`val ccc`·`ddd.kt`, `aaa`·`bbb`·`ccc`·`ddd`로 표시된다.
 9. **Given** 두 노드 이름 설정 키가 없는 기존 사용자 설정 파일, **When** 구조 뷰를 생성하면, **Then** 종류 표시어는 숨고 함수 이름에는 `()`가 붙으며 누락 키 안내는 나오지 않는다.
 
@@ -100,7 +100,7 @@
 
 ### User Story 3 - 시퀀스 다이어그램 피드백 로그 저장 위치 정하기 (Priority: P3)
 
-사용자는 `generating-zenuml-diagrams` 스킬 디렉터리의 설정 파일로 피드백 로그가 저장될 위치를 프로젝트 루트 기준 상대 경로로 정한다. 옵션 구조는 다른 두 스킬과 같으며, 나중에 옵션이 생기면 같은 절차(FR-018)로 추가한다.
+사용자는 `generating-sequence-diagrams` 스킬 디렉터리의 설정 파일로 피드백 로그가 저장될 위치를 프로젝트 루트 기준 상대 경로로 정한다. 옵션 구조는 다른 두 스킬과 같으며, 나중에 옵션이 생기면 같은 절차(FR-018)로 추가한다.
 
 **Why this priority**: 사용자가 요청한 옵션 하나만 있는 가장 작은 스토리다.
 
@@ -108,8 +108,8 @@
 
 **Acceptance Scenarios**:
 
-1. **Given** 배포된 그대로의 설정 파일, **When** 다이어그램이 생성되면, **Then** 산출물과 로그 위치(`.zenuml/log/<slug>.md`)가 이 기능 도입 전과 똑같다.
-2. **Given** 로그 저장 위치를 `./docs/diagram-logs`로 정한 설정, **When** 다이어그램이 생성·재생성되면, **Then** 로그가 프로젝트 루트 아래 `docs/diagram-logs/<slug>.md`에 만들어지고 이어 쓰이며, 폴더가 없으면 새로 만든다.
+1. **Given** 배포된 그대로의 설정 파일, **When** 다이어그램이 생성되면, **Then** 설정된 로그 폴더에 산출물과 동일한 파일명으로 이력이 쌓인다.
+2. **Given** 로그 저장 위치를 `./docs/diagram-logs`로 정한 설정, **When** 다이어그램이 생성·재생성되면, **Then** 로그가 프로젝트 루트 아래 `docs/diagram-logs/<slug>.sequence.md`에 만들어지고 이어 쓰이며, 폴더가 없으면 새로 만든다.
 3. **Given** 사용자가 설정 파일에 정의되지 않은 키를 적은 상태, **When** 다이어그램이 생성되면, **Then** 다이어그램은 그대로 생성되고 채팅 응답에 그 키를 무시했다는 한 줄 안내가 붙는다.
 
 ---
@@ -132,7 +132,7 @@
 
 **공통 설정 메커니즘**
 
-- **FR-001**: 세 스킬(`generating-architecture-views`, `generating-zenuml-diagrams`, `exporting-markdown-diagrams`)은 각자 자기 스킬 디렉터리 안에 사용자가 직접 편집할 수 있는 설정 파일을 하나씩 가져야 하며, 그 파일에는 그 스킬의 모든 옵션이 기본값으로 미리 적혀 있어야 한다. 파일 형식은 FR-020을 따른다.
+- **FR-001**: 세 스킬(`generating-architecture-views`, `generating-sequence-diagrams`, `exporting-markdown-diagrams`)은 각자 자기 스킬 디렉터리 안에 사용자가 직접 편집할 수 있는 설정 파일을 하나씩 가져야 하며, 그 파일에는 그 스킬의 모든 옵션이 기본값으로 미리 적혀 있어야 한다. 파일 형식은 FR-020을 따른다.
 - **FR-002**: 각 스킬은 실행할 때마다 자기 설정 파일을 새로 읽어 그 실행의 산출물에 적용해야 한다. 이전 실행에서 읽은 값을 기억해 재사용해서는 안 된다.
 - **FR-003**: 배포되는 설정 파일의 초기값과 옵션 정의의 기본값(키가 없을 때 쓰는 값)은 같아야 하며, 그 값은 사용자가 항목별로 지정한다. 기본값의 유일한 기준은 옵션 정의(FR-016), 곧 그 스킬 `settings.schema.json`의 `default`다. spec·plan·data-model·contract·quickstart 같은 문서는 옵션의 의미와 허용 값만 적고 기본값을 옮겨 적지 않는다. 그래서 기본값을 바꿀 때 고칠 곳은 옵션 정의와 배포 설정 파일뿐이다.
 - **FR-004**: 설정 파일이 없으면 스킬은 모든 옵션에 기본값을 쓰고 아무것도 알리지 않아야 한다.
@@ -164,10 +164,12 @@
 - **FR-015**: 문서 전체 PDF는 원본의 접은 글 상자를 초기 상태(`collapsed`/`expanded`)와 상관없이 모두 펼친 상태로 담아, 상자 안 내용이 빠짐없이 보이게 해야 한다. 이는 설정 옵션이 아니라 고정 동작이며, 원본 마크다운 파일은 바뀌지 않는다.
 - **FR-015b**: 이 스킬의 설정 값과 FR-015의 동작은 번들 스크립트가 직접 적용해야 한다. 변환 결과가 LLM 판단에 의존하지 않는다는 기존 원칙(004 spec)은 그대로 유지된다. 레이아웃 질문을 생략할지 같은 대화 흐름 판단만 SKILL.md가 설정을 읽어 결정한다.
 
-**generating-zenuml-diagrams 옵션**
+**generating-sequence-diagrams 옵션**
 
-- **FR-015c**: 설정은 피드백 로그 저장 위치(`log.directory`)를 프로젝트 루트 기준 상대 경로로 정할 수 있어야 한다. 로그 파일 이름 규칙(`<slug>.md`)과 append-only 동작은 그대로이며, 위치가 없으면 새로 만든다. 위치를 바꿔도 이전 위치의 기존 로그는 옮기거나 지우지 않는다. 절대 경로나 경로로 해석할 수 없는 값은 FR-005를 따른다.
-- **FR-015d** (001 개정): 설정은 시퀀스 다이어그램 스타일(`diagram.style`)을 `readable`(읽기 쉽게 다듬은 모양)과 `zenuml-default`(아무것도 더하지 않은 Mermaid·ZenUML 기본 렌더링) 중에서 고를 수 있어야 한다. 값은 번들 스크립트가 적용하므로 토큰 소모 영향은 두 값 모두 `[0]`이다. 요청 문장이 값을 직접 밝히면 FR-006을 따른다.
+- **FR-015e**: `diagram.renderer`에서 `mermaid`와 `zenuml`을 선택한다. 요청별 우선순위와 잘못된 값의 처리는 FR-005·006을 따른다. 전자는 ZenUML 스타일과 주석 검사를 거치지 않는다.
+
+- **FR-015c**: 설정은 피드백 로그 저장 위치(`log.directory`)를 프로젝트 루트 기준 상대 경로로 정할 수 있어야 한다. 로그 파일 이름은 산출물과 같고 기존 기록 뒤에만 추가하며, 위치가 없으면 새로 만든다. 위치를 바꿔도 이전 위치의 기존 로그는 옮기거나 지우지 않는다. 절대 경로나 경로로 해석할 수 없는 값은 FR-005를 따른다.
+- **FR-015d** (001 개정): 설정은 ZenUML 시퀀스 다이어그램 스타일(`diagram.style`)을 `readable`(읽기 쉽게 다듬은 모양)과 `zenuml-default`(아무것도 더하지 않은 Mermaid·ZenUML 기본 렌더링) 중에서 고를 수 있어야 한다. 값은 번들 스크립트가 적용하므로 토큰 소모 영향은 두 값 모두 `[0]`이다. 요청 문장이 값을 직접 밝히면 FR-006을 따른다.
 
 **옵션 확장 구조**
 
@@ -182,7 +184,7 @@
 
 - **스킬 설정 파일**: 스킬마다 하나씩 그 스킬 디렉터리 안에 있는, 주석을 허용하는 JSON 문서. 섹션·기능 단위 묶음 아래 옵션 키를 둔다. 사용자가 직접 편집하며, 처음부터 모든 옵션이 기본값으로 적혀 있다. 키와 값은 영어, 각 옵션 위의 설명 주석은 한국어다(FR-020).
 - **옵션 정의**: 스킬마다 하나씩 있는, 그 스킬 옵션 전체의 유일한 기준. 옵션마다 키(소속 묶음 포함), 허용 값, 기본값, 한 줄 설명, 값별 토큰 소모 영향을 담는다(FR-016). 설정 읽기·검증·안내는 이 정의만 보고 동작한다.
-- **설정 옵션**: 옵션 정의의 항목 하나. 현재 목록은 `generating-architecture-views`의 `responsibility.display`·`collaboration.display`(FR-008), `collaboration.questions`(FR-012c), `dependency.renderer`(FR-011b), `dependency.nodeNameFormat.declarationMarkers`·`fileExtensions`·`functionParentheses`(FR-012d), `dependency.sourceFile.enabled`·`position`(FR-012e), `dependency.faintNonUsageEdges`(FR-012f), `dependency.linkStyle`(FR-012g), 피드백 로그 저장 위치(FR-012b), `exporting-markdown-diagrams`의 `questions.enabled`, `defaults.format`·`defaults.scope`·`defaults.pdfLayout`, PNG 배율, 산출물 저장 위치(FR-013, FR-013b, FR-014), 렌더링 모양 `render.theme`(FR-014c), `generating-zenuml-diagrams`의 다이어그램 스타일 `diagram.style`(FR-015d)과 피드백 로그 저장 위치(FR-015c)다. 이후 FR-018 절차로 늘어날 수 있다.
+- **설정 옵션**: 옵션 정의의 항목 하나. 현재 목록은 `generating-architecture-views`의 `responsibility.display`·`collaboration.display`(FR-008), `collaboration.questions`(FR-012c), `dependency.renderer`(FR-011b), `dependency.nodeNameFormat.declarationMarkers`·`fileExtensions`·`functionParentheses`(FR-012d), `dependency.sourceFile.enabled`·`position`(FR-012e), `dependency.faintNonUsageEdges`(FR-012f), `dependency.linkStyle`(FR-012g), 피드백 로그 저장 위치(FR-012b), `exporting-markdown-diagrams`의 `questions.enabled`, `defaults.format`·`defaults.scope`·`defaults.pdfLayout`, PNG 배율, 산출물 저장 위치(FR-013, FR-013b, FR-014), 렌더링 모양 `render.theme`(FR-014c), `generating-sequence-diagrams`의 표현 방식 `diagram.renderer`(FR-015e), ZenUML 스타일 `diagram.style`(FR-015d)과 피드백 로그 저장 위치(FR-015c)다. 이후 FR-018 절차로 늘어날 수 있다.
 - **설정 안내**: 설정 파일을 읽지 못했거나 일부 값을 기본값으로 대체·무시했을 때 채팅 응답에만 붙는 한 줄. 대상 파일과 키를 밝힌다.
 - **접은 글 상자**: 마크다운 미리보기에서 클릭해 접고 펼 수 있는 블록. 요약 줄(고정 문구 `Details`)과 내용으로 이뤄지며, 처음 열었을 때의 상태(접힘/펼침)가 파일 안에 적혀 있다. 클릭으로 바꾼 상태는 파일에 저장되지 않으므로 다시 열면 적힌 초기 상태로 돌아간다.
 
