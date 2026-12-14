@@ -227,3 +227,10 @@ Task: "SKILL.md 뼈대(frontmatter + 섹션 헤딩) 작성"
 - [X] T032 `test_apply_style.py`를 실행하고 swemo 파일에 스타일을 다시 붙여 Independent Test대로 확인한다 per FR-016
 
 **Dependencies**: T031 → T032.
+
+## Phase 14: 두 시퀀스 형식과 공통 디렉터리 (FR-017~019)
+
+- [ ] T033 [US1] .agents/skills/generating-sequence-diagrams와 .claude/skills의 링크, 설정 파일 두 개 및 테스트 경로를 갱신한다.
+- [ ] T034 [US1] SKILL.md와 references에서 공통 분석과 표현을 나누고 scripts/apply_style.py와 scripts/check_comments.mjs의 적용 범위를 검증한다.
+- [ ] T035 [US1] .agents/skills/generating-architecture-views, .gitignore, README.md, README.ko.md, docs/skill-benchmark/run.py의 저장·설치 경로를 맞춘다.
+- [ ] T036 [US1] specs/001-zenuml-diagram-skill에서 설정 우선순위, 형식별 렌더링, 동일 파일 로그와 기존 회귀 테스트를 확인한다.
