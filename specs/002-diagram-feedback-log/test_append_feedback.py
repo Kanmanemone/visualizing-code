@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = (
     ROOT / ".agents/skills/generating-architecture-views/scripts/append_feedback.py",
-    ROOT / ".agents/skills/generating-zenuml-diagrams/scripts/append_feedback.py",
+    ROOT / ".agents/skills/generating-sequence-diagrams/scripts/append_feedback.py",
 )
 
 

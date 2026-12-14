@@ -3,7 +3,7 @@
 (001 FR-016). The block uses theme-aware code colors, opaque
 comments, a halo behind text, and no size changes, since ZenUML lays text out at fixed sizes.
 
-Usage: python3 apply_style.py <.zenuml/<slug>.md> [--style=readable|zenuml-default]
+Usage: python3 apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|zenuml-default]
 --style is a value the request itself states; otherwise diagram.style in settings.jsonc decides.
 Requires Python 3.9+, standard library only. Never touches the diagram code fence.
 """
@@ -57,8 +57,10 @@ EXISTING = re.compile(r'\n*<details class="zenuml-style">.*?</details>\n*', re.S
 
 
 def apply(text, style):
-    """text uses \n line ends. Returns it without any style block, plus the block when readable."""
+    """text uses \n line ends. Returns it without any style block, plus the block for readable ZenUML."""
     text = EXISTING.sub("\n", text).rstrip("\n") + "\n"
+    if not re.search(r"^```mermaid[ \t]*\nzenuml[ \t]*$", text, re.M):
+        return text
     return text + "\n" + BLOCK if style == "readable" else text
 
 
@@ -77,7 +79,7 @@ def main():
                 print(notice("명령줄 `" + KEY + "` 값이 허용되지 않아 설정 값 사용"))
             args.remove(arg)
     if len(args) != 1:
-        print("usage: apply_style.py <.zenuml/<slug>.md> [--style=readable|zenuml-default]", file=sys.stderr)
+        print("usage: apply_style.py <.visualizing-code/<slug>.sequence.md> [--style=readable|zenuml-default]", file=sys.stderr)
         return 2
     path = Path(args[0])
     try:

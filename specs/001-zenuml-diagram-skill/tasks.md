@@ -230,7 +230,11 @@ Task: "SKILL.md 뼈대(frontmatter + 섹션 헤딩) 작성"
 
 ## Phase 14: 두 시퀀스 형식과 공통 디렉터리 (FR-017~019)
 
-- [ ] T033 [US1] .agents/skills/generating-sequence-diagrams와 .claude/skills의 링크, 설정 파일 두 개 및 테스트 경로를 갱신한다.
-- [ ] T034 [US1] SKILL.md와 references에서 공통 분석과 표현을 나누고 scripts/apply_style.py와 scripts/check_comments.mjs의 적용 범위를 검증한다.
-- [ ] T035 [US1] .agents/skills/generating-architecture-views, .gitignore, README.md, README.ko.md, docs/skill-benchmark/run.py의 저장·설치 경로를 맞춘다.
-- [ ] T036 [US1] specs/001-zenuml-diagram-skill에서 설정 우선순위, 형식별 렌더링, 동일 파일 로그와 기존 회귀 테스트를 확인한다.
+- [X] T033 [US1] .agents/skills/generating-sequence-diagrams와 .claude/skills의 링크, 설정 파일 두 개 및 테스트 경로를 갱신한다.
+- [X] T034 [US1] SKILL.md와 references에서 공통 분석과 표현을 나누고 scripts/apply_style.py와 scripts/check_comments.mjs의 적용 범위를 검증한다.
+- [X] T035 [US1] .agents/skills/generating-architecture-views, .gitignore, README.md, README.ko.md, docs/skill-benchmark/run.py의 저장·설치 경로를 맞춘다.
+- [X] T036 [US1] specs/001-zenuml-diagram-skill에서 설정 우선순위, 형식별 렌더링, 동일 파일 로그와 기존 회귀 테스트를 확인한다.
+
+## Phase 15: Convergence
+
+- [X] T037 [US1] specs/001-zenuml-diagram-skill/contracts/skill-interface.md 및 001·002·003·007 spec.md의 현행 경로와 표현 규칙을 FR-017~019에 맞추고 과거 결정은 보존한다.

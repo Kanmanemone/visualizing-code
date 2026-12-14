@@ -18,7 +18,7 @@ whose label is exactly 생성, 전달, or 타입 참조 (a non-usage dependency)
 source color, is written before the solid edges so it is drawn beneath them, and adds one legend line.
 When dependency.linkStyle is plain, the config's themeCSS makes linked node names keep the text color, without the resting underline.
 
-Usage: python3 build_diagram.py <.zenuml/<slug>.architecture.md> [--layout=<renderer>]
+Usage: python3 build_diagram.py <.visualizing-code/<slug>.architecture.md> [--layout=<renderer>]
        [--file-extensions=true|false] [--faint-edges=true|false] [--link-style=plain|link]
 --layout is a renderer the request itself names; otherwise the dependency.renderer setting
 decides (`elk` -> layout: elk, `default` -> no layout line). --file-extensions, --faint-edges, and
@@ -252,7 +252,7 @@ def main():
                     print(settings_mod.notice("명령줄 `" + key + "` 값이 허용되지 않아 설정 값 사용"))
                 args.remove(arg)
     if len(args) != 1:
-        print("usage: build_diagram.py <.zenuml/<slug>.architecture.md> [--layout=<renderer>]"
+        print("usage: build_diagram.py <.visualizing-code/<slug>.architecture.md> [--layout=<renderer>]"
               " [--file-extensions=true|false] [--faint-edges=true|false] [--link-style=plain|link]", file=sys.stderr)
         return 2
     path = Path(args[0])

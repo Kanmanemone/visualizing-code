@@ -1,4 +1,4 @@
-"""Read an architecture view file (.zenuml/<slug>.architecture.md) into plain data.
+"""Read an architecture view file (.visualizing-code/<slug>.architecture.md) into plain data.
 
 Relies on the fixed file shape the skill writes (SKILL.md "Output file", Step 2):
 a `### Dependency` heading with one Mermaid fence, then `### Responsibility` and
