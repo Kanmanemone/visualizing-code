@@ -1,4 +1,75 @@
-# Quickstart: `generating-zenuml-diagrams` Skill 검증
+# 검증 가이드 · 공통 분석과 시퀀스
+
+2026-12-14 · [실행 계약](contracts/sequence-analysis.md) · [모델 예시](data-model.md)
+
+## 준비 및 현재 회귀 검사
+
+저장소 루트에서 PowerShell로 실행한다. Python 3.9 이상, Node.js와 npm, Chrome을 실행할 수 있는 환경, Mermaid 내장 미리보기가 활성화된 VS Code가 필요하다. 내보내기 스크립트의 패키지가 없으면 아래 준비 명령을 먼저 실행한다.
+
+```powershell
+$export = Join-Path (Get-Location) '.agents/skills/exporting-markdown-diagrams/scripts'
+if (!(Test-Path "$export/node_modules")) { npm ci --prefix "$export" }
+python -B -m unittest discover -s specs/001-zenuml-diagram-skill -p 'test_*.py'
+python -B -m unittest discover -s specs/010-stepwise-code-convergence -p 'test_*.py'
+node --test specs/001-zenuml-diagram-skill/test_comments.mjs
+```
+
+기존 테스트는 이전 동작의 기준이다. 구현 시 010의 `MAX_SEP` 의존 픽스처와 다섯 묶음 거부 검사를 교체하고 비인접 형제·원본 일치 검사는 유지한다. 아래 기능 시나리오는 구현 후 수행한다.
+
+## 재현용 입력
+
+새 임시 폴더에 두 파일을 만든다. 스킬 설치 검증은 별도 테스트 프로젝트에서 README의 코드 단독 명령과 시퀀스 명령을 각각 실행한다.
+
+```powershell
+$case = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+@'
+interface Store { fun save(value: String) }
+fun login(store: Store) {
+    val token = issueToken()
+    audit("save()")
+    store.save(token)
+}
+'@ | Set-Content -Encoding utf8 (Join-Path $case 'Login.kt')
+'class Other : Store { override fun save(value: String) { println(value) } }' |
+  Set-Content -Encoding utf8 (Join-Path $case 'Outside.kt')
+$case.FullName
+```
+
+## 입력과 출력 확인
+
+1. 위 폴더에서 `$revealing-code-step-by-step Login.kt의 login 함수를 단계별로 보여줘`를 실행한다. 코드 문서만 생기고 책임과 사용 상황을 추측하지 않는다. 요청에 “로그인 성공 직후 세션을 유지할 때 쓴다”를 더하면 사용 상황을 표시할 수 있다. 마지막 코드와 원본 범위를 문자 단위로 대조한다. 기존 구조 뷰 입력도 별도로 실행해 링크와 책임이 유지되는지 본다.
+2. `$generating-sequence-diagrams Login.kt만 분석해 login을 Mermaid로 그려줘. 토큰 발급과 저장을 같은 목적으로 묶고 감사 기록은 독립시키자.`를 실행한다. 코드 문서와 시퀀스 링크를 모두 받고 원본 수집·추상화는 한 번이다. `Outside.kt`는 열지 않는다. 문자열 안의 호출은 나오지 않고 실제 대상은 Store까지만 보인다. 호버에서 구현 미확정과 평가, 원본 링크를 확인한다.
+3. 같은 결과를 ZenUML로 재생성한다. 파일명·로그 경로와 사건 순서를 비교한다. 두 번째 토큰 자리를 눌러도 감사 기록은 두 토큰 자리 사이에 남고 두 구간만 함께 전환된다. 같은 문구를 두 위치에 둔 경우 각 링크가 정확한 행을 가리켜야 한다.
+4. `$generating-sequence-diagrams 사용자가 조회를 요청하면 서버가 목록을 돌려준다`를 실행한다. 코드 문서·가짜 링크 없이 설명과 해석을 구별한 평가를 확인한다. 위치를 특정할 수 없는 실제 구현 요청은 필요한 범위를 묻는다.
+5. 같은 코드를 경로 없이 붙여넣는다. 임시 작업 폴더 없이 두 링크를 열고 반복 호출 각각의 평가에서 단계별 코드 문서의 해당 원문 위치로 이동한다. 전체 코드를 복사해 입력과 비교한다.
+6. 호출 주체와 상대를 특정할 수 없는 설명에는 필요한 질문만 받는다. 2번의 Store 구현체는 되묻지 않는다. 4번에서 사건 ID를 누락하거나 중복하면 3단계 진입 전에 검출해야 한다.
+
+## 조작과 정적 출력 인수
+
+T005에서는 두 예시를 실제 내장 미리보기에서 각각 열어 계획의 측정값과 사용한 선택자·배치 규칙을 기록한다. 한쪽이라도 실패하거나 실행하지 못하면 다음 단계로 넘어가지 않는다. T036에서는 생성된 최종 문서로 반복한다.
+
+- 다섯 형제와 다섯 깊이가 있는 시나리오를 두 형식으로 만든다. 실제 VS Code에서 `Markdown: Open Preview to the Side`로 열어 밝은 테마·어두운 테마, 좁은 창·넓은 창, 글꼴 크기 변경을 확인한다. 최초 최상위만 전부 열리고, 부모 재개방 시 자식 상태가 보존돼야 한다.
+- 비인접 첫 구간을 화면 위로 스크롤하고 두 번째 구간을 전환한다. 클릭 전후 제목의 화면 세로 위치를 비교한다. 문서 끝을 제외하고 유지돼야 한다. 접힌 내부에서만 쓰는 참여자는 사라지고 다른 흐름에서 쓰는 참여자는 남는다. 이름과 메시지 일부를 드래그해 붙여 넣어도 전환되지 않아야 한다.
+- 평가 하나만 변경하고 호버를 다시 생성한다. 모델 호출 없이 해당 호버만 바뀐다. 실제 미리보기 버전과 결과를 기록한다. 렌더러 단독 브라우저 테스트는 보조 검증이다.
+- 스타일을 제거한 사본과 GitHub에서 전체 사건이 읽히는지 검증한다. 승인된 공개 예제만 사용하며 사설 코드를 게시하지 않는다. 내보내기는 아래처럼 원본 Markdown에 대해 실행한다.
+
+```powershell
+$md = (Get-ChildItem -LiteralPath $case.FullName -Recurse -Filter '*.sequence.md' |
+  Select-Object -First 1).FullName
+node "$export/export-diagrams.js" "$md" svg
+node "$export/export-document-pdf.js" "$md"
+node "$export/export-document-png.js" "$md"
+```
+
+각 형식의 문서 경로를 지정해 반복한다. 전체 메시지 수·원래 순서·참여자·주석 경계를 대조한다. 조작 기호나 CSS 원문이 인쇄되지 않아야 한다. 원본 Markdown과 코드 파일은 변하지 않는다.
+
+---
+
+## 이전 설계 기록
+
+아래는 이전 버전의 기록이다. 경로, 지원 형식, 의존성, 출력 규칙과 검증 방법이 다르면 위 개정을 따른다.
+
+### Quickstart: `generating-zenuml-diagrams` Skill 검증
 
 이 문서는 skill 구현 후 spec.md의 성공 기준(SC-001~SC-005)을 수동으로 검증하는 절차다. 별도의 자동화 테스트 스위트는 없다(research.md, Phase 0 — Decision: 평가 방식).
 
