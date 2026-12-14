@@ -65,3 +65,7 @@ skill이 생성하는 ZenUML DSL 텍스트. 상태가 두 단계로 전이된다
 | available | 파일 저장(파일시스템 접근) 가능 여부 — `false`면 파일 대신 채팅 응답에 ZenUML DSL 텍스트를 직접 제공 |
 
 **검증 규칙**: `source_diagram`이 `Checked` 상태에 도달하기 전에는 파일이 생성되지 않는다(spec.md FR-011). `available`이 `false`인 경우 `Presented` 결과에는 파일 링크 대신 ZenUML DSL 텍스트가 직접 포함된다(spec.md Edge Cases).
+
+## 2026-12-14 공통 흐름
+
+한 흐름의 참가자와 순서 있는 사건(호출·반환·상태·분기·반복)은 표현 선택과 독립적이다. 산출물의 식별자는 파일 경로이고 로그는 설정된 폴더에서 같은 파일명을 사용한다.
