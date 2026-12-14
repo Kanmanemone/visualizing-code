@@ -98,3 +98,8 @@ specs/001-zenuml-diagram-skill/
 ## Complexity Tracking
 
 *No constitution violations to justify — Constitution Check is N/A (no ratified constitution). This section is intentionally empty.*
+
+## 2026-12-14 표현 선택과 저장 경로 (FR-017~019)
+
+헌법 확인 I~IV 통과. 기존 001과 007의 설정 로더와 로그 도구를 재사용한다. 새 의존성이나 중간 파일 없이 SKILL.md에서 공통 사실을 한 번 정리하고 선택된 문법만 읽는다. 표현별 지침은 references에 둔다. ZenUML 도구는 실제 펜스도 확인한다. 기본값은 스키마에서만 결정한다.
+기존 002 로그, 003 구조도, 사용 예시, 벤치마크와 Claude 링크도 함께 맞춘다. 단계별 문서와 내보내기는 입력 파일을 기준으로 하므로 경로를 고정하지 않는다.
