@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Add or remove the readable style block at the end of a generated ZenUML Markdown file
-(001 FR-016). The block is fixed: VS Code Light+ code colors for the same meanings, opaque
+(001 FR-016). The block uses theme-aware code colors, opaque
 comments, a halo behind text, and no size changes, since ZenUML lays text out at fixed sizes.
 
 Usage: python3 apply_style.py <.zenuml/<slug>.md> [--style=readable|zenuml-default]
@@ -23,13 +23,31 @@ BLOCK = """<details class="zenuml-style">
 <style>
 .zenuml-style { display: none; }
 .participant-label { font-size: 14px !important; }
-.message-label { fill: #000000 !important; font-weight: 600; }
-.fragment-label { fill: #AF00DB !important; }
-.fragment-condition { fill: #001080 !important; opacity: 1 !important; transform: translateX(6px); }
-.comment-text { fill: #008000 !important; opacity: 1 !important; transform: translateX(6px); }
-.seq-number { fill: #237893 !important; font-weight: 400 !important; }
+svg:has(> .frame-border-inner) { color-scheme: light dark; }
+.vscode-light svg:has(> .frame-border-inner) { color-scheme: light; }
+.vscode-dark svg:has(> .frame-border-inner) { color-scheme: dark; }
+.frame-border-inner, .frame-header-bg, .participant-box, .group-title-bg, .fragment rect[fill="#fff"] {
+  fill: light-dark(#fff, #1e1e1e) !important;
+}
+.frame-border-outer { fill: light-dark(#666, #999) !important; }
+.frame-header-line, .participant-box, .lifeline, .fragment-border, .group-outline, .occurrence {
+  stroke: light-dark(#666, #999) !important;
+}
+.occurrence, .fragment-header { fill: light-dark(#dedede, #484848) !important; }
+.message-line, .return-line, .return-arrow, .message path[stroke="#000"] { stroke: light-dark(#000, #ddd) !important; }
+.message path[fill="#000"], .fragment > svg { fill: light-dark(#000, #ddd) !important; }
+.return-icon, .frame-title, .group-title-text,
+.participant-label, .return-label, .fragment-section-label { fill: light-dark(#222, #ddd) !important; }
+.participant-icon { color: light-dark(#222, #ddd) !important; }
+.divider-bg { fill: light-dark(#fff5ad, #514622) !important; }
+.divider-label { fill: light-dark(#333, #fff5ad) !important; }
+.message-label { fill: light-dark(#000000, #e6e6e6) !important; font-weight: 600; }
+.fragment-label { fill: light-dark(#AF00DB, #c586c0) !important; }
+.fragment-condition { fill: light-dark(#001080, #9cdcfe) !important; opacity: 1 !important; transform: translateX(6px); }
+.comment-text { fill: light-dark(#008000, #89c77b) !important; opacity: 1 !important; transform: translateX(6px); }
+.seq-number { fill: light-dark(#237893, #70c6dc) !important; font-weight: 400 !important; }
 .message-label, .fragment-label, .fragment-condition, .comment-text, .seq-number, .return-label {
-  paint-order: stroke; stroke: var(--vscode-editor-background, #ffffff); stroke-width: 4px; stroke-linejoin: round;
+  paint-order: stroke; stroke: light-dark(#fff, #1e1e1e); stroke-width: 4px; stroke-linejoin: round;
 }
 </style>
 
