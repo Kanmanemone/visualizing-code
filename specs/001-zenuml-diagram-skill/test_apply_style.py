@@ -25,6 +25,15 @@ class ApplyStyleTest(unittest.TestCase):
         once = apply(FENCE, "readable")
         self.assertEqual(once, apply(once, "readable"))
 
+    def test_old_editor_halo_is_replaced_without_rewriting_multiline_notes(self):
+        fence = FENCE.replace("// state = 1", "// 상태 변경\n  // state = 1")
+        old = fence + '\n<details class="zenuml-style"><style>.comment-text { stroke: var(--vscode-editor-background); }</style></details>'
+        updated = apply(old, "readable")
+        self.assertEqual(fence, apply(updated, "zenuml-default"))
+        self.assertNotIn("--vscode-editor-background", updated)
+        self.assertIn(".vscode-dark", updated)
+        self.assertIn(".vscode-light", updated)
+
     def test_default_style_removes_the_block_and_keeps_the_fence(self):
         self.assertEqual(FENCE, apply(apply(FENCE, "readable"), "zenuml-default"))
         self.assertEqual(FENCE, apply(FENCE, "zenuml-default"))
