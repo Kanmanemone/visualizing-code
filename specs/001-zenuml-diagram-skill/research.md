@@ -1,4 +1,48 @@
-# Phase 0 Research: ZenUML Diagram Skill
+# 공통 분석과 시퀀스 보기 설계 근거
+
+2026-12-14 · Phase 0 · [Spec 001](spec.md) · [Spec 010](../010-stepwise-code-convergence/spec.md)
+
+## 입력 경로와 설치 단위
+
+**결정** 코드 보기 스킬에 직접 입력을 추가한다. 시퀀스 설치 명령은 두 스킬을 함께 설치하고, 코드 단독 설치는 독립적으로 유지한다.
+
+**근거** `.agents/skills/revealing-code-step-by-step/scripts/stages.py`에서 `cmd_prepare`는 대상과 링크·상황 프롬프트를 구조 뷰에서 얻지만 `build_tree`는 코드와 언어 정보로 동작한다. `build_documents`와 `cmd_build`의 경로 기준도 분리하면 직접 입력으로 같은 분석을 사용할 수 있다.
+
+**검토한 대안** 임시 구조 뷰를 합성하면 책임을 꾸며낼 위험이 있다. 제3의 공통 폴더는 [기존 복사 설치](../../README.ko.md)에 추가 절차를 요구하고 양쪽에 분석 코드를 복제하면 규칙이 어긋날 수 있다.
+
+## 계층과 실행 순서
+
+**결정** 안쪽부터 목적과 `with`·`sep`을 정한다. `MAX_SEP` 검증과 지침의 상한을 함께 제거한다. 떨어진 형제는 목적과 펼침 상태만 공유한다.
+
+**근거** [010 연구 S6](../010-stepwise-code-convergence/research.md#L66)는 인접 코드만 묶을 때 생성과 사용이 분리된 사례를, [같은 연구의 측정](../010-stepwise-code-convergence/research.md#L119)은 17개 자식을 네 묶음으로 제한해 한 장면에 50줄이 노출된 사례를 기록한다. 기존 `render_steps_scene`도 떨어진 각 위치에 같은 번호를 유지한다.
+
+**검토한 대안** 그룹별 재정렬은 사이의 사건을 이동시킨다. 구간마다 새 부모를 만들면 2단계 트리가 달라진다. 그룹 하나와 여러 표시 구간을 구분한다.
+
+## 사실 수집과 분류
+
+**결정** 기존 언어 프로필과 마스킹을 사용하고 단일 자식 압축 전에 호출 위치와 제어 경계를 보존한다. 2단계는 호출 귀속과 대상 근거를 활용하고 3단계는 메시지 종류와 실행 관계만 추가한다.
+
+**근거** [Kythe Callgraphs](https://kythe.io/docs/schema/callgraph.html)의 호출 위치와 심볼 관계는 [UML MessageSort](https://www.omg.org/spec/UML/ISO/19505-2/PDF#page=530)의 통신 종류와 독립적이다. 실제 구현이 미확정인 경우도 동기 호출 여부는 확인 가능하다.
+
+**검토한 대안** 전역 인덱싱은 분석 범위를 넘고, 이름만으로는 동적 호출을 확정할 수 없다. Kythe 서버나 언어별 컴파일러를 필수화하지 않는다. 미확정 필드와 판단에 필요한 범위 내 근거만 에이전트에게 제공한다.
+
+## 미리보기와 정적 출력
+
+**결정** 한 개의 완전한 펜스에 [Mermaid](https://mermaid.js.org/syntax/sequenceDiagram.html) 또는 [ZenUML](https://mermaid.js.org/syntax/zenuml.html)을 쓴다. VS Code에서 지원하는 구조를 확인한 뒤 조작만 추가한다. 문서 스크립트 실행이나 보안 설정 변경을 요구하지 않는다. 정적 스타일로 렌더링 후의 실제 구간 높이를 반영할 수 있는지는 미검증이다. 생성 당시 측정한 좌표는 글꼴 변경에 취약하므로 고정하지 않는다. 계획의 T005에서 두 렌더러별로 성립 여부를 판정한다.
+
+**근거** IME 실험에서 VS Code 확장은 `pre` 안에 `div.mermaid`를 만들었다. `pre.mermaid`를 가정하면 버튼이 사라졌다. 고정 좌표와 깊이별 체크박스로는 같은 깊이의 형제와 글꼴 변화를 일반화할 수 없다. `exporting-markdown-diagrams/scripts/lib/document-pdf.js`는 접은글을 모두 열므로 출력에서 조작용 요소를 분리한다.
+
+**검토한 대안** 상태별 SVG는 조합 수가 급증하고 이미지 전환은 복사를 방해한다. 별도 HTML을 필수화하면 내장 미리보기 요구에 어긋난다. `generating-architecture-views/scripts/apply_hover.py`의 평가 재사용 방식만 계승하고 흐름도 전용 클릭 링크 해석은 가져오지 않는다.
+
+실제 VS Code의 비인접 전환, 배율·글꼴 변경, 참여자 재배치는 구현 첫 검증 대상으로 남는다. 현재 시제품의 Chromium 검증만으로 인수 통과를 선언하지 않는다.
+
+---
+
+## 이전 설계 기록
+
+아래는 이전 버전의 기록이다. 경로, 지원 형식, 의존성, 출력 규칙과 검증 방법이 다르면 위 개정을 따른다.
+
+### Phase 0 Research: ZenUML Diagram Skill
 
 이 문서는 `plan.md`의 Technical Context에 남아 있던 구현 수준 결정 사항을 정리한다. 문제/증거/컨셉 수준 조사는 이미 `.specify/assessments/zenuml-skill/research.md`에서 완료되었으므로, 여기서는 그 결론을 계승해 **skill을 실제로 어떻게 구성할지**에 대한 남은 결정만 다룬다.
 
