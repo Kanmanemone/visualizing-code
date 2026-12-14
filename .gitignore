@@ -43,3 +43,12 @@ node_modules/
 
 # Python bytecode (generating-architecture-views skill scripts)
 __pycache__/
+
+# Local build and environment files
+.env*
+.venv/
+venv/
+*.pyc
+*.egg-info/
+build/
+dist/

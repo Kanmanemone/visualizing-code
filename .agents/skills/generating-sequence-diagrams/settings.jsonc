@@ -11,9 +11,35 @@
     //   mermaid [0] Mermaid 기본 sequenceDiagram
     //   zenuml  [0] Mermaid의 ZenUML
     "renderer": "mermaid",
-    // ZenUML을 어떤 모양으로 그릴지 (mermaid에서는 무시) (초기 기본값: readable)
-    //   readable       [0] 읽기 쉽게 다듬은 모양: VS Code 코드 색 관례의 글자색, 글자 배경, 조건문 간격 등
-    //   zenuml-default [0] 아무것도 더하지 않은 ZenUML 기본 렌더링
-    "style": "readable"
+    // Mermaid·ZenUML 공통 읽기 스타일 (초기 기본값: readable)
+    //   readable [0] 읽기 쉽게 다듬은 모양: 라이트/다크 글자 테두리(halo) 적용 (ZenUML은 코드 색·간격 포함)
+    //   default  [0] 스타일 블록을 붙이지 않은 기본 렌더링
+    "style": "readable",
+    // 제어 블록 키워드 표기 (초기 기본값: plain)
+    //   plain    [0] 직관적 키워드 (when / if / while / parallel)
+    //   standard [0] 시퀀스 표준 약어 (alt / opt / loop / par)
+    "controlLabels": "plain"
+  },
+  "controlFlow": {
+    // Rationale - Control Flow 섹션을 어떻게 보여줄지 (초기 기본값: collapsed)
+    //   hidden    [-] 그리지 않음
+    //   plain     [0] 상자 없이 그대로
+    //   collapsed [0] 접은 글 상자, 처음엔 접힘
+    //   expanded  [0] 접은 글 상자, 처음엔 펼침
+    "display": "collapsed"
+  },
+  "messages": {
+    // Rationale - Messages 섹션을 어떻게 보여줄지 (초기 기본값: collapsed)
+    //   hidden    [-] 그리지 않음
+    //   plain     [0] 상자 없이 그대로
+    //   collapsed [0] 접은 글 상자, 처음엔 접힘
+    //   expanded  [0] 접은 글 상자, 처음엔 펼침
+    "display": "collapsed"
+  },
+  "hover": {
+    // 다이어그램 간선이나 제어 블록에 마우스를 올렸을 때 뜨는 창(hover 패널) 기능을 켤지 (초기 기본값: true, VS Code Markdown 미리보기 전용)
+    //   true  [0] hover 패널 표시 (발췌한 코드와 근거 표시)
+    //   false [0] hover 패널 끔
+    "enabled": true
   }
 }

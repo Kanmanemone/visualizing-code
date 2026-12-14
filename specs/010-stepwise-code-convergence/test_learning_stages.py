@@ -244,12 +244,11 @@ def tree_of(text):
 
 
 def auto_entry(tree, sentence='할 일을 마친다.'):
-    """An outline entry keeping every child separate (at most four groups per scope)."""
+    """An outline entry keeping every child separate (no group-count limit)."""
     entry = []
     for scope in s.tree_scopes(tree):
         kids = list(range(1, len(s.tree_children(tree, scope)) + 1))
-        size = -(-len(kids) // s.MAX_SEP)
-        groups = [{'ids': kids[i:i + size], 's': sentence} for i in range(0, len(kids), size)]
+        groups = [{'ids': [i], 's': sentence} for i in kids]
         entry.append({'sep': groups} if scope == 'R' else {'s': sentence, 'sep': groups})
     return entry
 
@@ -442,7 +441,119 @@ class Outline(unittest.TestCase):
         self.assertTrue(self.check(NESTED, good[:-1])[0])
         five = auto_entry(tree_of(FIVE))
         five[-1] = {'sep': [{'ids': [i], 's': '할 일을 마친다.'} for i in range(1, 6)]}
-        self.assertIn('4개를 넘음', self.check(FIVE, five)[0][0])
+        self.assertEqual(self.check(FIVE, five)[0], [])
+        non_adj = auto_entry(tree_of(FIVE))
+        non_adj[-1] = {'sep': [{'ids': [1, 3, 5], 's': '짝이 되는 일을 한다.'}, {'ids': [2, 4], 's': '중간 일을 한다.'}]}
+        errs, parsed = self.check(FIVE, non_adj)
+        self.assertEqual(errs, [])
+        steps = s.plan_steps(tree_of(FIVE), parsed)
+        self.assertEqual(len(steps), 2)
+        self.assertEqual(len(steps[0]['nodes']), 3)
+
+
+class DirectSource(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.base = self.root / 'src'
+        self.base.mkdir()
+        self.source = self.base / 'App.kt'
+        self.source.write_text('fun start() { load() }\nfun start(id: Int) { load(id) }\n', encoding='utf-8')
+
+    def request(self, target, **options):
+        request = self.root / 'request.json'
+        data = dict(slug='demo', sourceBase=str(self.base), targets=[target], **options)
+        request.write_text(json.dumps(data), encoding='utf-8')
+        return ['prepare-source', str(request)]
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                s.main(argv)
+        except SystemExit as exc:
+            code = exc.code
+        return code, out.getvalue(), err.getvalue()
+
+    def prepare(self, target=None, **options):
+        code, out, err = self.run_cli(self.request(target or dict(path='App.kt', lines=[1, 1]), **options))
+        self.assertEqual(code, 0, err)
+        first, _, rest = out.partition('\n')
+        return json.loads(first), rest
+
+    def test_range_errors(self):
+        (self.root / 'Outside.kt').write_text('fun unrelated() {}', encoding='utf-8')
+        for target in [dict(path='../Outside.kt'), dict(path='App.kt', lines=[1, 8]),
+                       dict(path='App.kt', declaration='missing')]:
+            with self.subTest(target=target):
+                code, _, err = self.run_cli(self.request(target))
+                self.assertEqual(code, 2)
+                self.assertNotIn('invalid choice', err)
+
+    def test_ambiguous_declaration(self):
+        meta, listing = self.prepare(dict(path='App.kt', declaration='start'))
+        self.assertEqual(len(meta['pick']), 1)
+        self.assertEqual(len(meta['pick'][0]['candidates']), 2)
+        self.assertEqual(listing, '')
+
+    def test_no_situation(self):
+        meta, _ = self.prepare()
+        result = Path(meta['dir'])
+        original = list((result / 'work/original').rglob('*.kt'))
+        self.assertEqual(len(original), 1)
+        self.assertEqual(original[0].read_text(encoding='utf-8').strip(), 'fun start() { load() }')
+        self.assertFalse(s.load_manifest(result).get('situation'))
+
+    def test_situation_and_conflict(self):
+        meta, _ = self.prepare(situation='After login')
+        result = Path(meta['dir'])
+        self.assertEqual(s.load_manifest(result)['situation'], 'After login')
+        marker = result / 'existing.txt'
+        marker.write_text('keep', encoding='utf-8')
+        code, _, err = self.run_cli(self.request(dict(path='App.kt', lines=[1, 1])))
+        self.assertEqual(code, 2)
+        self.assertNotIn('invalid choice', err)
+        self.assertEqual(marker.read_text(encoding='utf-8'), 'keep')
+
+    def test_source_changed(self):
+        meta, _ = self.prepare()
+        result = Path(meta['dir'])
+        (result / 'work/outline.json').write_text('{}', encoding='utf-8')
+        self.source.write_text('fun start() { reset() }\n', encoding='utf-8')
+        self.assertEqual(exit_code(['build', str(result)]), 3)
+
+    def test_pasted_code_anchors_and_copy(self):
+        snippet = 'fun login(store: Store) {\n    val t = issue()\n    audit()\n    store.save(t)\n}\n'
+        meta, _ = self.prepare(dict(code=snippet, language='kt', name='login'))
+        result = Path(meta['dir'])
+        manifest = s.load_manifest(result)
+        node = manifest['nodes'][0]
+        outline = {node['id']: auto_entry(node['tree'])} if node.get('tree') and node['tree']['root_children'] else {}
+        (result / 'work/outline.json').write_text(json.dumps(outline, ensure_ascii=False), encoding='utf-8')
+        built, _ = run(s.cmd_build, dir=str(result))
+        self.assertEqual(built['verified'], 1)
+        doc_text = Path(built['docs'][0]).read_text(encoding='utf-8')
+        self.assertIn('<a id="src-%s"></a>' % node['id'], doc_text)
+        self.assertNotIn('work/original', doc_text)
+        self.assertIn(snippet.rstrip('\n'), doc_text)
+        self.assertTrue((result / 'work/confirmed-tree.json').is_file())
+
+    def test_reference_facts_and_with_declaration_dependency(self):
+        code = 'class Impl : Base {\n    override fun run() {\n        val token = issue()\n        save(token)\n    }\n}\n'
+        facts = s.collect_reference_facts(code, s.LANG_BY_EXT['kt'], 'Impl', [], set())
+        kinds = {f['kind'] for f in facts}
+        self.assertTrue({'defines/binding', 'childof', 'overrides', 'ref/call'} <= kinds)
+        # FR-025b: child #2 using `token` declared in folded sep child #1 must be rejected in `with`
+        inner_code = 'class C {\n    fun outer() {\n        val token = issue()\n        save(token)\n    }\n    fun other() {\n        log()\n    }\n}\n'
+        t2 = s.build_tree(inner_code, lang=s.LANG_BY_EXT['kt'])
+        bad_entry = [
+            {'s': '외부 흐름을 실행한다.', 'with': [2], 'sep': [{'ids': [1], 's': '토큰을 발급한다.'}]},
+            {'sep': [{'ids': [1]}, {'ids': [2], 's': '다른 일을 한다.'}]},
+        ]
+        errs, _ = s.check_outline({'id': 'C', 'responsibility': None}, t2, bad_entry)
+        self.assertTrue(any('token' in e for e in errs), errs)
 
 
 class Workflow(unittest.TestCase):
@@ -490,7 +601,7 @@ class Workflow(unittest.TestCase):
                 self.assertEqual(actual.read_bytes(), expected.read_bytes())
                 self.assertEqual(s.strip_diff_layer(actual.read_text(encoding='utf-8')),
                                  expected.with_suffix('.base.md').read_text(encoding='utf-8'))
-            text = (result / 'OrderDomain.md').read_text(encoding='utf-8')
+            text = (result / 'OrderDomain.stage.md').read_text(encoding='utf-8')
             self.assertEqual(text.count('<details class="zenuml-stepwise-style">'), 1)
             self.assertEqual(text.count('<style>'), 2)
             self.assertIn('관련 GFM 공식 문서</a>)</summary>', text)

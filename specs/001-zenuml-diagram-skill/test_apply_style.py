@@ -8,7 +8,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).parents[2] / ".agents/skills/generating-sequence-diagrams"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
-from apply_style import BLOCK, apply  # noqa: E402
+from apply_style import BLOCK, MERMAID_BLOCK, apply  # noqa: E402
 from read_settings import load_settings, strip_json_comments  # noqa: E402
 
 FENCE = "```mermaid\nzenuml\nA.run() {\n  // state = 1\n  B.go()\n}\n```\n"
@@ -29,14 +29,14 @@ class ApplyStyleTest(unittest.TestCase):
         fence = FENCE.replace("// state = 1", "// 상태 변경\n  // state = 1")
         old = fence + '\n<details class="zenuml-style"><style>.comment-text { stroke: var(--vscode-editor-background); }</style></details>'
         updated = apply(old, "readable")
-        self.assertEqual(fence, apply(updated, "zenuml-default"))
+        self.assertEqual(fence, apply(updated, "default"))
         self.assertNotIn("--vscode-editor-background", updated)
         self.assertIn(".vscode-dark", updated)
         self.assertIn(".vscode-light", updated)
 
     def test_default_style_removes_the_block_and_keeps_the_fence(self):
-        self.assertEqual(FENCE, apply(apply(FENCE, "readable"), "zenuml-default"))
-        self.assertEqual(FENCE, apply(FENCE, "zenuml-default"))
+        self.assertEqual(FENCE, apply(apply(FENCE, "readable"), "default"))
+        self.assertEqual(FENCE, apply(FENCE, "default"))
 
     def test_command_line_value_overrides_setting_and_bad_value_falls_back(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -45,17 +45,26 @@ class ApplyStyleTest(unittest.TestCase):
             script = str(SKILL_DIR / "scripts/apply_style.py")
             run = lambda *args: subprocess.run([sys.executable, script, str(path), *args],
                                                capture_output=True, text=True, encoding="utf-8")
-            run("--style=zenuml-default")
+            run("--style=default")
             self.assertEqual(FENCE, path.read_text(encoding="utf-8"))
             result = run("--style=fancy")
             self.assertIn("⚙️ 설정 안내", result.stdout)
             expected = apply(FENCE, load_settings(SKILL_DIR)["values"]["diagram.style"])
             self.assertEqual(expected, path.read_text(encoding="utf-8"))
 
-    def test_native_sequence_never_gets_zenuml_style(self):
+    def test_native_sequence_gets_mermaid_halo_style_and_never_zenuml_style(self):
         native = "```mermaid\nsequenceDiagram\n    A->>B: go()\n```\n"
-        self.assertEqual(native, apply(native, "readable"))
-        self.assertEqual(native, apply(native + "\n" + BLOCK, "readable"))
+        out = apply(native, "readable")
+        self.assertTrue(out.startswith(native))
+        self.assertEqual(1, out.count('<details class="mermaid-style">'))
+        self.assertNotIn("zenuml-style", out)
+        self.assertTrue(out.endswith(MERMAID_BLOCK))
+        self.assertIn("paint-order: stroke", out)
+        self.assertIn("light-dark(#fff, #1e1e1e)", out)
+        # Reapplying replaces cleanly; default removes both mermaid and stale zenuml blocks
+        self.assertEqual(out, apply(out, "readable"))
+        self.assertEqual(out, apply(native + "\n" + BLOCK, "readable"))
+        self.assertEqual(native, apply(out, "default"))
 
     def test_renderer_selection_and_invalid_value_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:

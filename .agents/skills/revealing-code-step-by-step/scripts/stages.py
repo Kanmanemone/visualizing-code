@@ -13,6 +13,7 @@ Python 3.9+, standard library only. See specs/010-stepwise-code-convergence/cont
 
 import argparse
 import difflib
+import hashlib
 import html
 import json
 import os
@@ -359,8 +360,8 @@ def assign_documents(nodes, slug):
     has_groups = any(n["group_path"] for n in nodes)
     if len(nodes) <= 5 or not has_groups:
         for n in nodes:
-            n["doc"], n["doc_depth"] = "all.md", 0
-        return [("all.md", slug)]
+            n["doc"], n["doc_depth"] = "all.stage.md", 0
+        return [("all.stage.md", slug)]
     counts = {}
     for n in nodes:
         if n["group_path"]:
@@ -370,13 +371,13 @@ def assign_documents(nodes, slug):
     for n in nodes:
         top = n["group_path"][0] if n["group_path"] else None
         if top is not None and counts[top] >= 3:
-            n["doc"], n["doc_depth"] = top[0] + ".md", 1
+            n["doc"], n["doc_depth"] = top[0] + ".stage.md", 1
             if (n["doc"], top[1]) not in docs:
                 docs.append((n["doc"], top[1]))
         else:
-            n["doc"], n["doc_depth"] = "others.md", 0
-    if any(n["doc"] == "others.md" for n in nodes):
-        docs.append(("others.md", "기타"))
+            n["doc"], n["doc_depth"] = "others.stage.md", 0
+    if any(n["doc"] == "others.stage.md" for n in nodes):
+        docs.append(("others.stage.md", "기타"))
     return docs
 
 
@@ -872,7 +873,6 @@ ANNOTATION_LINE = re.compile(r"^\s*@[\w.:]+(\(.*\))?\s*$")
 PARAM_HEAD = re.compile(r"^\s+(?:@\w+\s+)*(?:(?:private|protected|internal|public|override|open)\s+)*(?:val\s+|var\s+)?(\w+)\s*:")
 LISTING_MARK = re.compile(r"(?:하고|이고|되고|며)\s")
 MAX_SENTENCE = 45
-MAX_SEP = 4
 
 
 # ---- language profiles (research S11) ----------------------------------------------
@@ -1351,7 +1351,9 @@ def build_tree(text, whole_file=False, lang=None):
 
     def flatten(n, parent):
         nid = len(nodes)
-        nodes.append({"lines": sorted(n["lines"]), "children": [], "parent": parent, "first": min(subtree(n))})
+        s_lines = sorted(n["lines"])
+        nodes.append({"lines": s_lines, "children": [], "parent": parent, "first": min(subtree(n)),
+                      "masked_text": "\n".join(masked[j] for j in s_lines)})
         nodes[nid]["children"] = [flatten(c, nid) for c in n["children"]]
         return nid
     tree = {"root": sorted(root), "root_children": [flatten(c, -1) for c in root_children],
@@ -1442,6 +1444,20 @@ def sentence_problem(text, responsibility):
     return None
 
 
+DECL_NAME_RE = re.compile(r"\b(?:val|var|let|const|fun|def|function|class|interface|object|struct|enum)\s+([A-Za-z_]\w*)")
+
+
+def _declared_identifiers(tree, node_ids):
+    """Extract identifiers declared in the given child nodes of tree."""
+    names = set()
+    for nid in node_ids:
+        nd = tree["nodes"][nid]
+        text = nd.get("masked_text") or nd.get("head") or ""
+        for m in DECL_NAME_RE.finditer(text):
+            names.add(m.group(1))
+    return names
+
+
 def check_outline(node, tree, entry):
     """Errors (one line each) and the parsed scope entries of one node (spec FR-005b, research S4·S5)."""
     nid, scopes = node["id"], tree_scopes(tree)
@@ -1465,8 +1481,6 @@ def check_outline(node, tree, entry):
         if not isinstance(with_ids, list) or not isinstance(seps, list) or not all(isinstance(g, dict) for g in seps):
             errors.append(where + ": with는 번호 배열, sep은 {ids, s} 배열이어야 함")
             continue
-        if len(seps) > MAX_SEP:
-            errors.append(where + ": 따로 남기는 묶음이 %d개를 넘음(%d개)" % (MAX_SEP, len(seps)))
         used = list(with_ids) + [i for g in seps for i in (g.get("ids") or [])]
         if not all(isinstance(i, int) and not isinstance(i, bool) for i in used):
             errors.append(where + ": 자식 번호는 정수여야 함")
@@ -1491,6 +1505,16 @@ def check_outline(node, tree, entry):
                 errors.append(where + ": 묶음 %s의 %s" % (g.get("ids"), problem))
                 continue
             groups.append((ids, text.strip()))
+        # FR-025b: a child in `with` must not reference an identifier declared inside a folded `sep` group.
+        sep_node_ids = [nid for ids, _ in groups for nid in ids]
+        sep_decls = _declared_identifiers(tree, sep_node_ids)
+        if sep_decls and with_ids:
+            for wid in with_ids:
+                wnode = tree["nodes"][kids[wid - 1]]
+                wtext = wnode.get("masked_text") or wnode.get("head") or ""
+                for dname in sorted(sep_decls):
+                    if re.search(r"(?<!\w)%s(?!\w)" % re.escape(dname), wtext):
+                        errors.append(where + ": 함께 여는 자식 #%d가 접힌 묶음에서 선언된 `%s`를 사용함" % (wid, dname))
         parsed[s] = {"s": (sentence or "").strip(), "with": [kids[i - 1] for i in with_ids], "sep": groups}
     return errors, parsed
 
@@ -1628,6 +1652,211 @@ def render_steps_scene(tree, lines, steps, attached_at, upto):
     return "\n".join(t for t, _ in kept) + "\n"
 
 
+# ---- common source analysis & confirmed tree (001 T006-T015) --------------------
+
+CONTROL_PATTERNS = [
+    ("branch", re.compile(r"\b(if|else|when|switch|case|try|catch)\b")),
+    ("loop", re.compile(r"\b(for|while|repeat|do)\b")),
+    ("early_exit", re.compile(r"\b(return|throw|break|continue)\b")),
+    ("deferred", re.compile(r"\b(launch|async|await|defer|setTimeout|setInterval|then)\b")),
+]
+CALL_RE = re.compile(r"(?:([A-Za-z_]\w*)\s*(?:\?\.|\.|::)\s*)?([A-Za-z_]\w*)\s*\(")
+CALL_SKIP = {"if", "for", "while", "when", "switch", "catch", "return", "throw", "fun", "def", "function", "class", "interface", "require", "check"}
+
+
+def text_hash(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def source_base_dir(manifest):
+    if manifest.get("sourceBase"):
+        return Path(manifest["sourceBase"]).resolve()
+    return Path(manifest["view"]).parent.resolve()
+
+
+def resolve_allowed_path(source_base, rel_path):
+    """Resolve rel_path under source_base after symlink resolution; reject escape or non-file."""
+    if not rel_path or re.match(r"https?://", rel_path):
+        raise InputError("허용된 로컬 파일 경로가 아님: " + str(rel_path))
+    base = Path(source_base).resolve()
+    target = (base / rel_path).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError:
+        raise InputError("허용된 기준 경로 밖의 파일은 읽을 수 없음: " + str(rel_path))
+    if not target.is_file():
+        raise InputError("원본 파일을 찾을 수 없음: " + str(rel_path))
+    return target
+
+
+def _control_tags(masked_text):
+    return [name for name, pat in CONTROL_PATTERNS if pat.search(masked_text)]
+
+
+def collect_source_items(code, lang, source_ref, tree=None):
+    """Collect source items (id, parent, children, sourceRef, order, controlPath) before compression."""
+    lines = code.rstrip("\n").split("\n")
+    mlines = mask_code(code, lang).rstrip("\n").split("\n") if lang else lines
+    start_line = source_ref.get("startLine", 1)
+    h = text_hash(code)
+    items = []
+    if tree and tree.get("nodes"):
+        order = 0
+        for nid, nd in enumerate(tree["nodes"]):
+            order += 1
+            nlines = nd.get("lines") or [nd.get("first", 0)]
+            lo, hi = min(nlines), max(nlines)
+            seg_text = "\n".join(mlines[j] for j in nlines if 0 <= j < len(mlines))
+            ref = dict(source_ref, startLine=start_line + lo, endLine=start_line + hi, hash=text_hash("\n".join(lines[j] for j in nlines if 0 <= j < len(lines))))
+            items.append({
+                "id": "item-%d" % nid,
+                "parent": None if nd.get("parent") in (None, "R") else "item-%d" % nd["parent"],
+                "children": ["item-%d" % c for c in nd.get("children") or []],
+                "sourceRef": ref,
+                "order": order,
+                "controlPath": _control_tags(seg_text),
+            })
+    else:
+        items.append({
+            "id": "item-0",
+            "parent": None,
+            "children": [],
+            "sourceRef": dict(source_ref, startLine=start_line, endLine=start_line + len(lines) - 1, hash=h),
+            "order": 1,
+            "controlPath": _control_tags("\n".join(mlines)),
+        })
+    return items
+
+
+def collect_reference_facts(code, lang, node_id, source_items, declared_names):
+    """Extract declarations, overrides, containment (childof), and call sites (ref/call) in scope (FR-023a)."""
+    lines = code.rstrip("\n").split("\n")
+    mlines = mask_code(code, lang).rstrip("\n").split("\n") if lang else lines
+    local_decls = set(declared_names)
+    facts = []
+    occ = 0
+
+    for idx, mline in enumerate(mlines):
+        dm = re.search(r"\b(?:override\s+)?(?:fun|def|function|class|interface|object|struct|enum)\s+([A-Za-z_]\w*)", mline)
+        if dm:
+            dname = dm.group(1)
+            local_decls.add(dname)
+            item = next((it for it in source_items if it["sourceRef"]["startLine"] <= idx + 1 <= it["sourceRef"]["endLine"]),
+                        source_items[0] if source_items else None)
+            ref = dict(item["sourceRef"] if item else {"startLine": idx + 1, "endLine": idx + 1}, line=idx + 1)
+            occ += 1
+            facts.append({
+                "occurrenceId": "%s:occ-%d" % (node_id, occ),
+                "owner": node_id,
+                "target": dname,
+                "kind": "defines/binding",
+                "evidenceRefs": [ref],
+                "status": "confirmed",
+            })
+            if idx > 0:
+                occ += 1
+                facts.append({
+                    "occurrenceId": "%s:occ-%d" % (node_id, occ),
+                    "owner": dname,
+                    "target": node_id,
+                    "kind": "childof",
+                    "evidenceRefs": [ref],
+                    "status": "confirmed",
+                })
+            if re.search(r"\boverride\b", mline):
+                occ += 1
+                facts.append({
+                    "occurrenceId": "%s:occ-%d" % (node_id, occ),
+                    "owner": dname,
+                    "target": dname,
+                    "kind": "overrides",
+                    "evidenceRefs": [ref],
+                    "status": "unresolved",
+                })
+            continue
+        for m in CALL_RE.finditer(mline):
+            receiver, callee = m.group(1), m.group(2)
+            if callee in CALL_SKIP:
+                continue
+            occ += 1
+            target = "%s.%s" % (receiver, callee) if receiver else callee
+            confirmed = (callee in local_decls) and (receiver is None or receiver in local_decls)
+            item = next((it for it in source_items if it["sourceRef"]["startLine"] <= idx + 1 <= it["sourceRef"]["endLine"]),
+                        source_items[0] if source_items else None)
+            ref = item["sourceRef"] if item else {"startLine": idx + 1, "endLine": idx + 1}
+            facts.append({
+                "occurrenceId": "%s:occ-%d" % (node_id, occ),
+                "owner": node_id,
+                "target": target,
+                "kind": "ref/call",
+                "evidenceRefs": [dict(ref, line=idx + 1)],
+                "status": "confirmed" if confirmed else "unresolved",
+            })
+    return facts
+
+
+def export_confirmed_tree(node, tree, parsed):
+    """Export confirmed abstraction nodes (data-model.md) for code docs and Stage 3 sequence analysis."""
+    if not tree or not parsed:
+        return []
+    steps = plan_steps(tree, parsed)
+    out = []
+    for idx, st in enumerate(steps):
+        refs = []
+        for n in st["nodes"]:
+            nd = tree["nodes"][n]
+            lo = min(nd["lines"]) if nd.get("lines") else nd["first"]
+            hi = max(nd["lines"]) if nd.get("lines") else nd["first"]
+            refs.append({"nodeIndex": n, "startLine": node["range"]["start_line"] + lo,
+                         "endLine": node["range"]["start_line"] + hi})
+        scope_key = st["nodes"][0] if st["nodes"] else "R"
+        entry = parsed.get(scope_key) or {"with": [], "sep": []}
+        out.append({
+            "id": "%s:g-%d" % (node["id"], idx + 1),
+            "parent": None if st["parent"] is None else "%s:g-%d" % (node["id"], st["parent"] + 1),
+            "depth": st["depth"],
+            "purpose": st["title"],
+            "with": list(entry.get("with") or []),
+            "sep": [list(g[0]) for g in (entry.get("sep") or [])],
+            "sourceRefs": refs,
+            "revealOrder": idx + 1,
+        })
+    return out
+
+
+def validate_description_tree(events, outline_entry, node_id="Description"):
+    """Validate description-based events through check_outline + plan_steps without code parsing."""
+    if not events:
+        return ["설명 사건이 비어 있음"], []
+    seen = set()
+    nodes = []
+    for idx, ev in enumerate(events):
+        eid = ev.get("id")
+        if eid in seen:
+            return ["설명 사건 ID가 중복됨: %s" % eid], []
+        seen.add(eid)
+        nodes.append({"id": idx, "parent": "R", "children": [], "first": idx, "lines": [idx],
+                      "eventId": eid, "sentenceRef": ev.get("sentenceRef", idx + 1)})
+    tree = {"root": [], "body_open": -1, "root_children": list(range(len(nodes))), "nodes": nodes, "attached": []}
+    errors, parsed = check_outline({"id": node_id, "responsibility": None}, tree, outline_entry)
+    if errors:
+        return errors, []
+    steps = plan_steps(tree, parsed)
+    confirmed = []
+    for idx, st in enumerate(steps):
+        confirmed.append({
+            "id": "%s:g-%d" % (node_id, idx + 1),
+            "parent": None if st["parent"] is None else "%s:g-%d" % (node_id, st["parent"] + 1),
+            "depth": st["depth"],
+            "purpose": st["title"],
+            "with": [],
+            "sep": [],
+            "sourceRefs": [{"eventId": nodes[n]["eventId"], "sentenceRef": nodes[n]["sentenceRef"]} for n in st["nodes"]],
+            "revealOrder": idx + 1,
+        })
+    return [], confirmed
+
+
 # ---- prepare ---------------------------------------------------------------------
 
 def manifest_path(result_dir):
@@ -1655,7 +1884,7 @@ def declaration_names(node):
 
 def node_tree(node, code):
     """Scope tree of a node's original range; none for a source without a language profile (FR-017a)."""
-    lang = link_file(node["link"])[2]
+    lang = link_file(node["link"])[2] if node.get("link") else LANG_BY_EXT.get((node.get("language") or "").lstrip("."))
     if not lang:
         return None
     return build_tree(code, whole_file=bool(node["range"].get("whole_file")), lang=lang)
@@ -1751,8 +1980,8 @@ def cmd_prepare(args):
     if revs:
         notices += ["🕘 0단계를 붙이지 못함: %s (%s)" % (why, ", ".join(ids)) for why, ids in unreadable.items()]
 
-    manifest = {"view": rel(view), "slug": slug, "dir": rel(result_dir), "docs": docs,
-                "stages": planned, "notices": notices, "nodes": nodes}
+    manifest = {"kind": "view", "view": rel(view), "sourceBase": rel(view_dir), "slug": slug, "dir": rel(result_dir),
+                "docs": docs, "stages": planned, "notices": notices, "nodes": nodes}
     if compare:
         manifest["compare"] = compare
     write_text(manifest_path(result_dir), json.dumps(manifest, ensure_ascii=False, indent=1))
@@ -1768,6 +1997,166 @@ def cmd_prepare(args):
           "outline": rel(result_dir / "work" / OUTLINE_FILE), "pick": pick,
           "stages": [{"nickname": s["nickname"], "kind": s["kind"], "visible": s["visible"]} for s in planned]})
     if listing and not pick:
+        print("\n" + "\n\n".join(listing))
+
+
+def cmd_prepare_source(args):
+    """Prepare direct source input (file/declaration/lines or pasted code) without an architecture view."""
+    req_path = Path(args.request)
+    if not req_path.is_file():
+        raise InputError("요청 파일이 없음: " + str(req_path))
+    try:
+        req = json.loads(read_text(req_path))
+    except ValueError as e:
+        raise InputError("요청 JSON을 읽을 수 없음: " + str(e))
+    slug = (req.get("slug") or "").strip()
+    if not slug or not re.fullmatch(r"[A-Za-z0-9._-]+", slug):
+        raise InputError("유효한 slug가 필요함")
+    source_base = Path(req.get("sourceBase") or ".").resolve()
+    if not source_base.is_dir():
+        raise InputError("sourceBase 폴더가 없음: " + str(source_base))
+    targets = req.get("targets")
+    if not isinstance(targets, list) or not targets:
+        raise InputError("targets 배열이 비어 있음")
+    situation = (req.get("situation") or "").strip() or None
+
+    stages = parse_stage_definition()
+    values, notices = load_settings()
+    output_dir = req.get("outputDir") or values["output.directory"]
+    if args.output_dir is not None:
+        if not _valid({"type": "relativePath"}, args.output_dir):
+            raise InputError("--output-dir는 기준 폴더 기준 상대 경로여야 함: " + args.output_dir)
+        output_dir = args.output_dir
+    planned, stage_notices = plan_stages(stages, values["stages"], split_list(args.show), split_list(args.hide))
+    notices += stage_notices
+    if not situation:
+        for st in planned:
+            if st["kind"] == "prose":
+                st["visible"] = False
+    picks = {}
+    for item in split_list(args.pick):
+        node_id, _, number = item.partition(":")
+        if not number.isdigit():
+            raise InputError("--pick은 `노드Id:번호` 형식이어야 함: " + item)
+        picks[node_id.strip()] = int(number)
+
+    result_dir = (source_base / output_dir / (slug + ".stages")).resolve()
+    if result_dir == source_base or result_dir in source_base.parents:
+        raise InputError("결과 폴더가 원본 기준 경로와 겹침: " + str(result_dir))
+    if result_dir.exists() and not req.get("regenerate"):
+        raise InputError("이미 결과가 있어 덮어쓰지 않음(재생성은 regenerate 지정): " + str(result_dir))
+
+    prepared_nodes = []
+    allowed_ranges = []
+    declared_in_scope = set()
+    for idx, t in enumerate(targets, 1):
+        if not isinstance(t, dict):
+            raise InputError("대상 #%d가 객체가 아님" % idx)
+        pasted = t.get("code") is not None
+        if pasted:
+            text = str(t["code"]).replace("\r\n", "\n")
+            ext = (t.get("language") or "kt").lstrip(".")
+            lang = LANG_BY_EXT.get(ext) or LANG_BY_EXT.get("kt")
+            link = None
+            target_path = None
+            default_name = t.get("declaration") or ("snippet-%d" % idx)
+        else:
+            rel_path = t.get("path")
+            target_path = resolve_allowed_path(source_base, rel_path)
+            if result_dir == target_path or result_dir in target_path.parents:
+                raise InputError("결과 폴더가 원본 파일과 겹침: " + str(rel_path))
+            text = read_text(target_path)
+            link = target_path.relative_to(source_base).as_posix()
+            lang = link_file(link)[2]
+            default_name = t.get("declaration") or target_path.stem
+        total = len(text.rstrip("\n").split("\n"))
+        nid = re.sub(r"[^A-Za-z0-9_]", "_", str(t.get("id") or default_name)) or ("Target%d" % idx)
+        if any(n["id"] == nid for n in prepared_nodes):
+            nid = "%s_%d" % (nid, idx)
+        name = str(t.get("name") or default_name)
+        decl = t.get("declaration")
+        lines_spec = t.get("lines")
+        pick_num = picks.get(nid)
+        candidates, whole = [], False
+        if lines_spec is not None:
+            if (not isinstance(lines_spec, list) or len(lines_spec) != 2
+                    or not all(isinstance(v, int) and not isinstance(v, bool) for v in lines_spec)
+                    or lines_spec[0] < 1 or lines_spec[1] < lines_spec[0] or lines_spec[1] > total):
+                raise InputError("행 범위가 파일 길이를 벗어남: %s (1~%d)" % (lines_spec, total))
+            span = (lines_spec[0], lines_spec[1])
+            whole = (span == (1, total))
+        elif decl:
+            span, reason, candidates = find_declaration(text, [decl], pick_num, lang)
+            if not span and not candidates:
+                raise InputError("선언을 찾을 수 없음: %s (%s)" % (decl, reason or "없음"))
+            declared_in_scope.add(decl)
+        else:
+            span, whole = (1, total), True
+        prepared_nodes.append({
+            "id": nid, "name": name, "link": link, "pasted": pasted,
+            "language": t.get("language") or (target_path.suffix.lstrip(".") if target_path else "kt"),
+            "declaration": decl, "linesSpec": lines_spec, "pick": pick_num,
+            "text": text, "lang": lang, "span": span, "whole": whole, "candidates": candidates,
+        })
+        if span:
+            allowed_ranges.append({
+                "nodeId": nid, "path": link, "pasted": pasted,
+                "startLine": span[0], "endLine": span[1], "hash": text_hash("\n".join(text.split("\n")[span[0] - 1: span[1]])),
+            })
+
+    if result_dir.exists():
+        shutil.rmtree(result_dir)
+    (result_dir / "work" / "original").mkdir(parents=True)
+
+    nodes, listing, pick_out = [], [], []
+    for item in prepared_nodes:
+        nid = item["id"]
+        node = {
+            "id": nid, "name": item["name"], "link": item["link"], "pasted": item["pasted"],
+            "language": item["language"], "declaration": item["declaration"], "linesSpec": item["linesSpec"],
+            "responsibility": None, "group_path": [], "doc": slug + ".stage.md", "doc_depth": 0,
+            "stage1": rel(result_dir / "work" / "01" / (nid + ".kt")),
+            "original": None, "range": None, "skip_reason": None,
+            "candidates": item["candidates"], "tree": None, "pick": item["pick"],
+            "sourceItems": [], "referenceFacts": [],
+        }
+        if item["span"]:
+            s0, s1 = item["span"]
+            code = "\n".join(item["text"].split("\n")[s0 - 1: s1])
+            orig = result_dir / "work" / "original" / (nid + ".kt")
+            write_text(orig, code)
+            if situation:
+                write_text(result_dir / "work" / "01" / (nid + ".kt"), situation + "\n")
+            node["original"] = rel(orig)
+            node["range"] = {"source": item["link"] or "pasted", "start_line": s0, "end_line": s1, "hash": text_hash(code)}
+            if item["whole"]:
+                node["range"]["whole_file"] = True
+            lang = item["lang"]
+            node["tree"] = build_tree(code, whole_file=item["whole"], lang=lang) if lang else None
+            src_ref = {"path": item["link"], "pasted": item["pasted"], "startLine": s0, "endLine": s1}
+            node["sourceItems"] = collect_source_items(code, lang, src_ref, node["tree"])
+            node["referenceFacts"] = collect_reference_facts(code, lang, nid, node["sourceItems"], declared_in_scope)
+            if node["tree"] and node["tree"]["root_children"]:
+                listing.append(scope_listing(node, code, node["tree"]))
+        elif item["candidates"]:
+            node["skip_reason"] = "여러 선언 후보 중 선택이 필요함"
+            pick_out.append({"id": nid, "source": item["link"] or "pasted", "candidates": item["candidates"]})
+        nodes.append(node)
+
+    docs = [[slug + ".stage.md", slug]]
+    manifest = {
+        "kind": "source", "slug": slug, "sourceBase": rel(source_base), "allowedRanges": allowed_ranges,
+        "situation": situation, "dir": rel(result_dir), "docs": docs,
+        "stages": planned, "notices": notices, "nodes": nodes,
+    }
+    write_text(manifest_path(result_dir), json.dumps(manifest, ensure_ascii=False, indent=1))
+    emit({
+        "dir": rel(result_dir), "stage1_prompt": None,
+        "outline": rel(result_dir / "work" / OUTLINE_FILE), "pick": pick_out,
+        "stages": [{"nickname": st["nickname"], "kind": st["kind"], "visible": st["visible"]} for st in planned],
+        "facts": {n["id"]: n["referenceFacts"] for n in nodes},
+    })
+    if listing and not pick_out:
         print("\n" + "\n\n".join(listing))
 
 
@@ -1921,7 +2310,8 @@ def node_scenes(result_dir, manifest, node, parsed):
         if tree and tree["root_children"]:
             steps = plan_steps(tree, parsed[node["id"]])
             lines = original.rstrip("\n").split("\n")
-            at = attach_steps(tree, steps, lines, mask_code(original, link_file(node["link"])[2]).rstrip("\n").split("\n"))
+            lang = link_file(node["link"])[2] if node.get("link") else LANG_BY_EXT.get((node.get("language") or "").lstrip("."))
+            at = attach_steps(tree, steps, lines, mask_code(original, lang).rstrip("\n").split("\n"))
             if render_steps_scene(tree, lines, steps, at, len(steps)).rstrip("\n") != original.rstrip("\n"):
                 raise SourceMismatch("%s: 모든 단계를 연 장면이 원본 범위와 다름" % node["id"])
             if stages["outline"]["visible"]:
@@ -1966,8 +2356,9 @@ def node_title(node, view_dir, result_dir):
 
 def build_documents(result_dir, manifest, parsed, with_diff=True):
     unchanged, docs_text, counts = {}, {}, {}
-    view_dir = Path(manifest["view"]).parent
+    view_dir = source_base_dir(manifest)
     max_slides = 1
+    anchors = {}
     for doc, title in manifest["docs"]:
         parts = ["# %s — 정제 단계" % title, ""]
         compare = manifest.get("compare")
@@ -2010,7 +2401,14 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
                     minus1 = ("-1단계: %s (%s)" % (before_stage["nickname"], compare["base"]),
                               read_text(Path(result_dir) / "work" / "before" / (node["id"] + ".kt")).rstrip("\n"))
                     has_minus1 = True
-            parts += [render_box(node["id"], slides, layers, kinds, source_lang(node["link"]) if node["link"] else "kotlin",
+            if node.get("pasted") and node.get("sourceItems"):
+                for it in node["sourceItems"]:
+                    aid = "src-%s-%s" % (node["id"], it["id"])
+                    anchors[it["id"]] = {"doc": doc, "anchor": aid, "startLine": it["sourceRef"]["startLine"],
+                                         "endLine": it["sourceRef"]["endLine"]}
+                parts += ['<a id="src-%s"></a>' % node["id"] + "".join('<a id="src-%s-%s"></a>' % (node["id"], it["id"]) for it in node["sourceItems"]), ""]
+            lang_name = source_lang(node["link"]) if node.get("link") else (LANG_BY_EXT.get((node.get("language") or "").lstrip(".")) or {}).get("fence", "kotlin")
+            parts += [render_box(node["id"], slides, layers, kinds, lang_name,
                                  stage0, minus1), ""]
         shown = range(-1 if has_minus1 else 0 if has_stage0 else 1, max_slides + 1)
         rules = "\n".join([".stages > input.s%d:checked ~ .stage.s%d { display: block; }" % (k, k) for k in shown]
@@ -2021,6 +2419,8 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
             parts += ["<style>", DIFF_CSS, "</style>", ""]
         parts += ["</details>", ""]
         docs_text[doc] = "\n".join(parts)
+    if anchors:
+        manifest["anchors"] = anchors
     return docs_text, unchanged, counts
 
 
@@ -2086,25 +2486,34 @@ def cmd_build(args):
     except SourceMismatch as e:
         print(str(e), file=sys.stderr)
         sys.exit(3)
-    paths = []
-    for doc, _ in manifest["docs"]:
-        path = result_dir / doc
-        write_text(path, docs_text[doc])
-        paths.append(rel(path))
-
-    # FR-010: re-read the documents and compare the last stage with the source, read again.
-    view_dir = Path(manifest["view"]).parent.resolve()
+    # FR-010: verify the built last stage against the live source BEFORE replacing published docs.
+    view_dir = source_base_dir(manifest)
     mismatches, verified = [], 0
     for node in manifest["nodes"]:
         if node["skip_reason"]:
             continue
-        written = extract_last_stage(read_text(result_dir / node["doc"]), node["id"], counts[node["id"]])
-        text, reason = source_text(node, view_dir)
-        expected = None
-        if text is not None:
-            span, reason, _, _ = locate_range(text, node, node.get("pick"))
-            if span:
-                expected = "\n".join(text.split("\n")[span[0] - 1: span[1]])
+        written = extract_last_stage(docs_text[node["doc"]], node["id"], counts[node["id"]])
+        expected = reason = None
+        if node.get("pasted"):
+            orig_path = Path(result_dir) / "work" / "original" / (node["id"] + ".kt")
+            expected = read_text(orig_path) if orig_path.is_file() else None
+            if expected is not None and node["range"].get("hash") and text_hash(expected.rstrip("\n")) != node["range"]["hash"]:
+                expected, reason = None, "붙여넣은 작업 사본 해시가 달라짐"
+        else:
+            text, reason = source_text(node, view_dir)
+            if text is not None:
+                if manifest.get("kind") == "source":
+                    s0, s1 = node["range"]["start_line"], node["range"]["end_line"]
+                    if node.get("declaration"):
+                        span, reason, _ = find_declaration(text, [node["declaration"]], node.get("pick"),
+                                                           link_file(node["link"])[2])
+                    else:
+                        tlines = text.split("\n")
+                        span = (s0, s1) if 1 <= s0 <= s1 <= len(tlines) else None
+                else:
+                    span, reason, _, _ = locate_range(text, node, node.get("pick"))
+                if span:
+                    expected = "\n".join(text.split("\n")[span[0] - 1: span[1]])
         if written is None or expected is None or written.rstrip("\n") != expected.rstrip("\n"):
             a = (written or "").split("\n")
             b = (expected or "").split("\n")
@@ -2115,6 +2524,17 @@ def cmd_build(args):
     if mismatches:
         print("마지막 단계가 원본 범위와 다름: " + ", ".join(mismatches), file=sys.stderr)
         sys.exit(3)
+
+    paths = []
+    for doc, _ in manifest["docs"]:
+        path = result_dir / doc
+        write_text(path, docs_text[doc])
+        paths.append(rel(path))
+    confirmed = {n["id"]: export_confirmed_tree(n, n.get("tree"), parsed.get(n["id"]))
+                 for n in manifest["nodes"] if not n["skip_reason"]}
+    write_text(result_dir / "work" / "confirmed-tree.json", json.dumps(confirmed, ensure_ascii=False, indent=1))
+    if manifest.get("anchors"):
+        write_text(manifest_path(result_dir), json.dumps(manifest, ensure_ascii=False, indent=1))
     skipped = [{"node": n["id"], "reason": n["skip_reason"]} for n in manifest["nodes"] if n["skip_reason"]]
     reply = (["📄 [%s](%s)" % (title, path) for (_, title), path in zip(manifest["docs"], paths)]
              + ["⚠️ %s: %s" % (s["node"], s["reason"]) for s in skipped] + manifest["notices"])
@@ -2135,6 +2555,12 @@ def main(argv=None):
     p.add_argument("--pick")
     p.add_argument("--base")
     p.add_argument("--head")
+    ps = sub.add_parser("prepare-source")
+    ps.add_argument("request")
+    ps.add_argument("--show")
+    ps.add_argument("--hide")
+    ps.add_argument("--output-dir", dest="output_dir")
+    ps.add_argument("--pick")
     bd = sub.add_parser("build")
     bd.add_argument("dir")
     args = parser.parse_args(argv)
@@ -2142,7 +2568,7 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:
-        {"prepare": cmd_prepare, "build": cmd_build}[args.command](args)
+        {"prepare": cmd_prepare, "prepare-source": cmd_prepare_source, "build": cmd_build}[args.command](args)
     except InputError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)

@@ -17,12 +17,12 @@
 > [!CAUTION]
 > **[`.agents/skills/`](.agents/skills/) 아래의 스킬 폴더만 설치하세요 — 프로젝트 전체를 복사하면 안 됩니다.**
 
-스킬은 네 개이고, `revealing-code-step-by-step`이 `generating-architecture-views`의 구조 뷰를 읽는 것을 빼면 각각 따로 동작합니다. 자세한 설명은 아래 "추가 기능"에 있습니다.
+스킬은 네 개입니다. `generating-sequence-diagrams`가 코드 분석을 위해 `revealing-code-step-by-step`을 단방향으로 재사용하며, `revealing-code-step-by-step`은 구조 뷰 없이 직접 지정한 파일·선언·코드 범위로도 단독 실행할 수 있습니다. 자세한 설명은 아래 "추가 기능"에 있습니다.
 
-- **[`generating-sequence-diagrams`](.agents/skills/generating-sequence-diagrams/)** — 설명이나 코드에서 호출 순서, 분기, 반복과 반환을 시퀀스 다이어그램으로 그립니다.
+- **[`generating-sequence-diagrams`](.agents/skills/generating-sequence-diagrams/)** — 설명이나 코드에서 호출 순서, 분기, 반복과 반환을 시퀀스 다이어그램으로 그립니다. 코드 기반 요청은 시퀀스와 단계별 코드 문서를 함께 만들고, 설명 기반 요청은 시퀀스만 만듭니다. 수동 복사 시 `revealing-code-step-by-step` 폴더도 함께 복사하세요.
 - **[`generating-architecture-views`](.agents/skills/generating-architecture-views/)** — 시스템의 구조 뷰(구성 요소·그룹·의존)를 그리고, 구성 요소마다 책임과 원본 링크를 붙입니다. 마우스오버 패널에 Python 3.9 이상을 씁니다(없어도 됨).
 - **[`exporting-markdown-diagrams`](.agents/skills/exporting-markdown-diagrams/)** — Markdown 파일 속 다이어그램을 SVG/PNG로, 파일 전체를 PDF/PNG로 번들 스크립트가 변환합니다. Node.js가 필요하고, npm 패키지는 설치 명령이나 첫 사용 때 스킬이 `scripts/` 폴더에 설치합니다.
-- **[`revealing-code-step-by-step`](.agents/skills/revealing-code-step-by-step/)** — 구조 뷰 뒤의 코드를 사용 상황에서 원본까지 한 겹씩 펼쳐 보여 줍니다. Python 3.9 이상과 `generating-architecture-views`로 만든 구조 뷰가 필요합니다.
+- **[`revealing-code-step-by-step`](.agents/skills/revealing-code-step-by-step/)** — 구조 뷰 뒤의 코드나 직접 지정한 파일·선언·코드 범위를 한 겹씩 펼쳐 보여 줍니다. Python 3.9 이상이 필요하며 단독으로 설치·실행할 수 있습니다.
 
 아래 두 방법 가운데 하나로 설치한 뒤 실행하세요("스킬 실행" 참고).
 
@@ -55,19 +55,19 @@ if ($t) { mkdir -Force .agents\skills, .claude\skills >$null; foreach ($s in (di
 if ((Test-Path .agents\skills\exporting-markdown-diagrams\scripts) -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { npm.cmd ci --no-audit --no-fund --prefix .agents\skills\exporting-markdown-diagrams\scripts }
 ```
 
-#### 2. `generating-sequence-diagrams`
+#### 2. `generating-sequence-diagrams` (`revealing-code-step-by-step` 함께 설치)
 
 **macOS / Linux**
 
 ```bash
-t=; curl -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz && mkdir -p .agents && t=$(mktemp -d .agents/visualizing-code-tmp.XXXXXX) && { tar -xzf z.tgz -C "$t" --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams || { rm -rf "$t"; t=; }; }; rm -f z.tgz
+t=; curl -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz && mkdir -p .agents && t=$(mktemp -d .agents/visualizing-code-tmp.XXXXXX) && { tar -xzf z.tgz -C "$t" --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams visualizing-code-main/.agents/skills/revealing-code-step-by-step || { rm -rf "$t"; t=; }; }; rm -f z.tgz
 if [ -n "$t" ]; then mkdir -p .agents/skills .claude/skills; for s in $(ls "$t"); do if [ -d .agents/skills/$s ]; then mkdir -p .agents/skills-backup && mv .agents/skills/$s .agents/skills-backup/$s-$(date +%Y%m%d%H%M%S); fi; mv "$t/$s" .agents/skills/$s && ln -sfn ../../.agents/skills/$s .claude/skills/$s; done; rm -rf "$t"; fi
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-$t = $null; curl.exe -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz; if ($?) { $t = (mkdir ".agents\visualizing-code-tmp-$(New-Guid)").FullName; tar -xzf z.tgz -C $t --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams; if (!$?) { rmdir -Recurse $t; $t = $null }; del z.tgz }
+$t = $null; curl.exe -fsSL -o z.tgz https://github.com/Kanmanemone/visualizing-code/archive/refs/heads/main.tar.gz; if ($?) { $t = (mkdir ".agents\visualizing-code-tmp-$(New-Guid)").FullName; tar -xzf z.tgz -C $t --strip-components=3 visualizing-code-main/.agents/skills/generating-sequence-diagrams visualizing-code-main/.agents/skills/revealing-code-step-by-step; if (!$?) { rmdir -Recurse $t; $t = $null }; del z.tgz }
 if ($t) { mkdir -Force .agents\skills, .claude\skills >$null; foreach ($s in (dir $t -Directory).Name) { if (Test-Path .agents\skills\$s) { mkdir -Force .agents\skills-backup >$null; move .agents\skills\$s .agents\skills-backup\$s-$(Get-Date -f yyyyMMddHHmmss) }; move $t\$s .agents\skills\$s; cmd /c "rmdir .claude\skills\$s 2>nul & (mklink /D .claude\skills\$s ..\..\.agents\skills\$s 2>nul || mklink /J .claude\skills\$s .agents\skills\$s) >nul" }; rmdir -Recurse $t }
 ```
 

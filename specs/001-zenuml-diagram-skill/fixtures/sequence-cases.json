@@ -1,0 +1,337 @@
+[
+  {
+    "id": "description",
+    "description": "사용자가 조회를 요청하면 서버가 목록을 돌려준다.",
+    "events": [
+      {
+        "id": 1,
+        "sender": "User",
+        "receiver": "Server",
+        "label": "조회"
+      },
+      {
+        "id": 2,
+        "sender": "Server",
+        "receiver": "User",
+        "label": "목록"
+      }
+    ],
+    "expected": {
+      "order": [
+        1,
+        2
+      ],
+      "participants": [
+        "User",
+        "Server"
+      ],
+      "segments": [
+        {
+          "group": "request",
+          "occurrences": [
+            1
+          ]
+        },
+        {
+          "group": "response",
+          "occurrences": [
+            2
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "ime",
+    "description": "마지막 카드가 이미 바닥에 있고 키보드가 상승 중이면 이동하지 않고 종료한다.",
+    "events": [
+      {
+        "id": 1,
+        "sender": "Screen",
+        "receiver": "Anchor",
+        "label": "정렬 요청"
+      },
+      {
+        "id": 2,
+        "sender": "Anchor",
+        "receiver": "Insets",
+        "label": "상승 확인"
+      },
+      {
+        "id": 3,
+        "sender": "Anchor",
+        "receiver": "Screen",
+        "label": "조기 종료"
+      }
+    ],
+    "expected": {
+      "order": [
+        1,
+        2,
+        3
+      ],
+      "participants": [
+        "Screen",
+        "Anchor",
+        "Insets"
+      ],
+      "segments": [
+        {
+          "group": "align",
+          "occurrences": [
+            1
+          ]
+        },
+        {
+          "group": "guard",
+          "occurrences": [
+            2,
+            3
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "siblings",
+    "description": "독립된 다섯 작업에서 같은 문구를 사용한다.",
+    "events": [
+      {
+        "id": 1,
+        "sender": "App",
+        "receiver": "Service1",
+        "label": "조회"
+      },
+      {
+        "id": 2,
+        "sender": "App",
+        "receiver": "Service2",
+        "label": "조회"
+      },
+      {
+        "id": 3,
+        "sender": "App",
+        "receiver": "Service3",
+        "label": "조회"
+      },
+      {
+        "id": 4,
+        "sender": "App",
+        "receiver": "Service4",
+        "label": "조회"
+      },
+      {
+        "id": 5,
+        "sender": "App",
+        "receiver": "Service5",
+        "label": "조회"
+      }
+    ],
+    "expected": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "participants": [
+        "App",
+        "Service1",
+        "Service2",
+        "Service3",
+        "Service4",
+        "Service5"
+      ],
+      "segments": [
+        {
+          "group": "g1",
+          "occurrences": [
+            1
+          ]
+        },
+        {
+          "group": "g2",
+          "occurrences": [
+            2
+          ]
+        },
+        {
+          "group": "g3",
+          "occurrences": [
+            3
+          ]
+        },
+        {
+          "group": "g4",
+          "occurrences": [
+            4
+          ]
+        },
+        {
+          "group": "g5",
+          "occurrences": [
+            5
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "depth",
+    "description": "각 작업이 다음 작업을 호출한다.",
+    "events": [
+      {
+        "id": 1,
+        "sender": "N0",
+        "receiver": "N1",
+        "label": "진입"
+      },
+      {
+        "id": 2,
+        "sender": "N1",
+        "receiver": "N2",
+        "label": "진입"
+      },
+      {
+        "id": 3,
+        "sender": "N2",
+        "receiver": "N3",
+        "label": "진입"
+      },
+      {
+        "id": 4,
+        "sender": "N3",
+        "receiver": "N4",
+        "label": "진입"
+      },
+      {
+        "id": 5,
+        "sender": "N4",
+        "receiver": "N5",
+        "label": "진입"
+      }
+    ],
+    "expected": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "participants": [
+        "N0",
+        "N1",
+        "N2",
+        "N3",
+        "N4",
+        "N5"
+      ],
+      "segments": [
+        {
+          "group": "g0",
+          "occurrences": [
+            1
+          ]
+        },
+        {
+          "group": "g0/g1",
+          "occurrences": [
+            2
+          ]
+        },
+        {
+          "group": "g0/g1/g2",
+          "occurrences": [
+            3
+          ]
+        },
+        {
+          "group": "g0/g1/g2/g3",
+          "occurrences": [
+            4
+          ]
+        },
+        {
+          "group": "g0/g1/g2/g3/g4",
+          "occurrences": [
+            5
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "split",
+    "description": "발급과 저장 사이에 감사 기록을 남긴다.",
+    "events": [
+      {
+        "id": 1,
+        "sender": "App",
+        "receiver": "Store",
+        "label": "Issue"
+      },
+      {
+        "id": 2,
+        "sender": "Store",
+        "receiver": "Cache",
+        "label": "Lookup"
+      },
+      {
+        "id": 3,
+        "sender": "App",
+        "receiver": "Store",
+        "label": "Audit"
+      },
+      {
+        "id": 4,
+        "sender": "App",
+        "receiver": "Store",
+        "label": "Save"
+      },
+      {
+        "id": 5,
+        "sender": "Store",
+        "receiver": "Cache",
+        "label": "Lookup"
+      }
+    ],
+    "expected": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "participants": [
+        "App",
+        "Store",
+        "Cache"
+      ],
+      "segments": [
+        {
+          "group": "G",
+          "occurrences": [
+            1,
+            2
+          ]
+        },
+        {
+          "group": "H",
+          "occurrences": [
+            3
+          ]
+        },
+        {
+          "group": "G",
+          "occurrences": [
+            4,
+            5
+          ]
+        }
+      ]
+    }
+  }
+]

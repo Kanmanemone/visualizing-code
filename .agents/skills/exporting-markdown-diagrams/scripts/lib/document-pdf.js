@@ -104,6 +104,7 @@ export async function renderDocumentPdf(browser, targetFile, layout, outputFile)
   pre { background: #f5f5f5; padding: 0.75rem; overflow-x: auto; }
   code { font-family: ${CODE_FONT_STACK}; font-size: 1em; line-height: 1.357em; background: #f0f0f0; padding: 0.15em 0.35em; border-radius: 3px; }
   pre code { background: none; padding: 0; border-radius: 0; }
+  .seq-preview-style, .seq-controls { display: none !important; }
 </style>
 </head>
 <body>
