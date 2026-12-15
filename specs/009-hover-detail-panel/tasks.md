@@ -181,5 +181,5 @@ T008(panel_text.py) 진행 중에 동시에:
 
 ## Phase 11 · 스타일 미적용 안내 수평선 (FR-022, SC-009)
 
-- [ ] T038 [US1] `.agents/skills/generating-architecture-views/scripts/hover/style_blocks.py`와 `view_parser.py`에서 안내와 전용 수평선을 함께 표시하고 재실행 시 교체·제거한다.
-- [ ] T039 [US1] `.agents/skills/generating-architecture-views/references/templates.md`, `docs/hover-tooltip-test/details-wrapped-style.md`, `specs/009-hover-detail-panel/fixtures/view.*.expected.md`를 맞추고 Q1–Q4·Q10과 스타일 적용 여부별 표시를 검증한다.
+- [X] T038 [US1] `.agents/skills/generating-architecture-views/scripts/hover/style_blocks.py`와 `view_parser.py`에서 안내와 전용 수평선을 함께 표시하고 재실행 시 교체·제거한다.
+- [X] T039 [US1] `.agents/skills/generating-architecture-views/references/templates.md`, `docs/hover-tooltip-test/details-wrapped-style.md`, `specs/009-hover-detail-panel/fixtures/view.*.expected.md`를 맞추고 Q1–Q4·Q10과 스타일 적용 여부별 표시를 검증한다.

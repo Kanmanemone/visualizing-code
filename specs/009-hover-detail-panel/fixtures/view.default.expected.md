@@ -262,6 +262,7 @@ flowchart LR
 
 </details>
 
+<hr class="zenuml-hover-style">
 <details class="zenuml-hover-style">
 <summary>이 문서에 적용되지 못한 &lt;style&gt; 코드 (<a href="https://github.github.com/gfm/#disallowed-raw-html-extension-">관련 GFM 공식 문서</a>)</summary>
 
