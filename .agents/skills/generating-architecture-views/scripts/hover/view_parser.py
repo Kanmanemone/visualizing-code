@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from .style_blocks import DIVIDER
+
 
 class ViewFormatError(Exception):
     """The file is not an architecture view (no Mermaid fence under `### Dependency`)."""
@@ -272,6 +274,8 @@ def find_style_block(lines):
     if lines[k].strip() == "</details>":
         for s in range(k, -1, -1):
             if lines[s].strip() == '<details class="zenuml-hover-style">':
+                if s > 0 and lines[s - 1].strip() == DIVIDER:
+                    s -= 1
                 body = "\n".join(lines[s:k + 1])
                 return (s, k) if "div.mermaidTooltip" in body or ".srcFile" in body else None
         return None
