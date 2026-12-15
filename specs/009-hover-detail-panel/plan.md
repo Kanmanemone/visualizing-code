@@ -81,6 +81,10 @@ specs/009-hover-detail-panel/fixtures/   # 신규 — quickstart의 바이트 �
 
 `style_blocks.py`의 두 고정 블록을 검증된 `docs/hover-tooltip-test/details-wrapped-style.md`와 같은 `<details class="zenuml-hover-style">`로 감싸고, 각 CSS에 그 wrapper를 숨기는 한 규칙을 넣는다. `view_parser.py`는 새 wrapper 전체와 기존 생 `<style>` 형식을 모두 패널 블록으로 찾아, 기존 산출물도 켜기·끄기·재실행할 수 있게 한다. 새 설정·공용 도우미·의존성은 만들지 않는다. `generating-zenuml-diagrams`는 `<style>`을 출력하지 않고, `exporting-markdown-diagrams`의 CSS는 임시 렌더링 HTML 안에만 있으므로 변경하지 않는다.
 
+## 2026-12-15 안내 수평선 (FR-022, SC-009)
+
+헌법 I~IV 확인. 기존 `zenuml-hover-style` 숨김 규칙을 바로 앞 수평선에도 적용한다. 호버와 파일명 표시가 공유하는 블록의 일부로 생성하고, 다시 읽을 때 안내에 바로 붙은 도구 전용 수평선만 포함한다. 기존 형식과 사용자 본문을 보존한다. 새 설정과 의존성은 없다.
+
 ## Complexity Tracking
 
 위반 없음 — 비워 둔다.

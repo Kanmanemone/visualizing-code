@@ -25,7 +25,9 @@
 | Q7 | 설정 파일의 `hover.collaboration`을 `["targets", "targets"]`로 바꾸고 `AH tmp.md` | 기본값으로 동작 + `⚙️ 설정 안내` 한 줄 | FR-009a |
 | Q8 | `### Dependency`가 없는 Markdown에 `AH x.md` | 종료 코드 `2`, 파일 그대로 | 계약 |
 | Q9 | 입력의 한 노드를 `NiaNavHost@{ label: "♻️&nbsp;fun&nbsp;NiaNavHost" }`로 바꾸고 본문 이름은 `NiaNavHost`로 둔 뒤 `AH tmp.md` | 패널 머리글이 `NiaNavHost`이고 본문 책임·협력이 연결되며 두 번째 실행은 변경 없음 | FR-021, SC-008 |
-| Q10 | 맨 끝 패널 블록을 이전 생 `<style>` 형식으로 바꾼 Q1 결과에 `AH tmp.md`, 이어서 `--enabled=false` | 첫 실행은 새 `<details>` wrapper 하나로 교체되고, 두 번째 실행은 wrapper와 CSS를 모두 제거 | FR-022, SC-004·005 |
+| Q10 | 맨 끝 패널 블록을 이전 생 `<style>` 형식으로 바꾼 Q1 결과에 `AH tmp.md`, 이어서 `--enabled=false` | 첫 실행은 새 `<details>` wrapper 하나로 교체되고, 두 번째 실행은 도구의 수평선과 wrapper 및 CSS를 모두 제거 | FR-022, SC-004·005 |
+
+Q2와 Q4는 본문 끝에 일반 수평선을 추가한 경우에도 반복한다. 도구의 수평선은 안내 바로 위에 하나만 남고 끄면 사라진다. 본문의 수평선은 유지된다.
 
 모든 시나리오에서 `### Responsibility`·`### Collaboration` 아래 줄은 입력과 바이트 단위로 같아야 한다(FR-002). 기대 출력의 툴팁 안에는 `"`가 없어야 한다.
 
