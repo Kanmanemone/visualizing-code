@@ -178,3 +178,8 @@ T008(panel_text.py) 진행 중에 동시에:
   - Q1–Q4와 Q10은 통과했다. skill validator는 실행했으나 환경에 PyYAML이 없어 시작 전에 종료됐다(`ModuleNotFoundError: yaml`).
 
 **Dependencies**: T034 → T035 → T036 → T037.
+
+## Phase 11 · 스타일 미적용 안내 수평선 (FR-022, SC-009)
+
+- [ ] T038 [US1] `.agents/skills/generating-architecture-views/scripts/hover/style_blocks.py`와 `view_parser.py`에서 안내와 전용 수평선을 함께 표시하고 재실행 시 교체·제거한다.
+- [ ] T039 [US1] `.agents/skills/generating-architecture-views/references/templates.md`, `docs/hover-tooltip-test/details-wrapped-style.md`, `specs/009-hover-detail-panel/fixtures/view.*.expected.md`를 맞추고 Q1–Q4·Q10과 스타일 적용 여부별 표시를 검증한다.
