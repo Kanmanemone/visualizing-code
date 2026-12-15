@@ -648,3 +648,9 @@ Kotlin만 받던 제한을 없애고, 노드 이름이 파일 자체를 가리�
   - 테스트 43개가 통과했다(새 단위 테스트 1개, 개정 3개). 고치기 전에는 3개가 실패했다. 기대 결과의 diff는 단계 제목 줄뿐이다. swemo는 `build`만 다시 돌렸고(`verified: 9`) 제목이 `07/22단계: 펼치기 — 5. 끈 순서를 화면 이벤트로 넘긴다.`처럼 나오며 0단계·-1단계 제목은 그대로다.
 
 **Dependencies**: T115 → T116 → T117.
+
+## Phase 29 · 펼치기 번호와 코드 단계 일치 (FR-040, SC-025)
+
+- [ ] T118 [US2] `specs/010-stepwise-code-convergence/test_learning_stages.py`에서 사용 상황·윤곽 표시 조합, 원본만 있는 장면, 비교 제목을 검증한다.
+- [ ] T119 [US2] `.agents/skills/revealing-code-step-by-step/scripts/stages.py`의 제목 계산과 비교 안내를 바꾸고 `stages.md`, `settings.jsonc` 설명을 맞춘다.
+- [ ] T120 [US2] `specs/010-stepwise-code-convergence/fixtures/expected/`를 갱신하고 제목 외 출력과 단계별 탐색이 유지되는지 검증한다.
