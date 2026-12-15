@@ -651,6 +651,6 @@ Kotlin만 받던 제한을 없애고, 노드 이름이 파일 자체를 가리�
 
 ## Phase 29 · 펼치기 번호와 코드 단계 일치 (FR-040, SC-025)
 
-- [ ] T118 [US2] `specs/010-stepwise-code-convergence/test_learning_stages.py`에서 사용 상황·윤곽 표시 조합, 원본만 있는 장면, 비교 제목을 검증한다.
-- [ ] T119 [US2] `.agents/skills/revealing-code-step-by-step/scripts/stages.py`의 제목 계산과 비교 안내를 바꾸고 `stages.md`, `settings.jsonc` 설명을 맞춘다.
-- [ ] T120 [US2] `specs/010-stepwise-code-convergence/fixtures/expected/`를 갱신하고 제목 외 출력과 단계별 탐색이 유지되는지 검증한다.
+- [X] T118 [US2] `specs/010-stepwise-code-convergence/test_learning_stages.py`에서 사용 상황·윤곽 표시 조합, 원본만 있는 장면, 비교 제목을 검증한다.
+- [X] T119 [US2] `.agents/skills/revealing-code-step-by-step/scripts/stages.py`의 제목 계산과 비교 안내를 바꾸고 `stages.md`, `settings.jsonc` 설명을 맞춘다.
+- [X] T120 [US2] `specs/010-stepwise-code-convergence/fixtures/expected/`를 갱신하고 제목 외 출력과 단계별 탐색이 유지되는지 검증한다.

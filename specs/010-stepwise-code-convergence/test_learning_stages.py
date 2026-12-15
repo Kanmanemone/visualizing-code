@@ -607,14 +607,14 @@ class Workflow(unittest.TestCase):
             self.assertIn('관련 GFM 공식 문서</a>)</summary>', text)
             self.assertIn('.zenuml-stepwise-style { display: none; }', text)
             self.assertIn('<div class="resp"><span class="label">책임</span> 주문을 받아 처리한다.</div>', text)
-            self.assertIn('3/6단계: 펼치기 — 1. 주문 하나를 처리해 영수증을 돌려준다.</span>', text)
+            self.assertIn('1/4단계: 펼치기 — 1. 주문 하나를 처리해 영수증을 돌려준다.</span>', text)
             unfolds = re.findall(r'단계: 펼치기 — (\d+)\. (.+?)</span>', text)
             self.assertTrue(unfolds)
             for number, title in unfolds:  # the title carries its placeholder's number (FR-039)
                 self.assertIn('⟨%s. %s⟩' % (number, title), text)
             self.assertIn('⟨3. 처리한 주문을 감사 기록에 남긴다.⟩', text)
             self.assertNotIn('단계: 원본', text.split('**Validator**')[0])  # OrderService: the last unfold is the source
-            self.assertIn('2/2단계: 원본</span>', text.split('**Validator**')[1])  # nothing to unfold: situation, then source
+            self.assertIn('0단계: 원본</span>', text.split('**Validator**')[1])  # nothing to unfold: situation, then source
             self.assertEqual({p: p.read_bytes() for p in before}, before)
             (root / 'src/Order.kt').write_text((root / 'src/Order.kt').read_text(encoding='utf-8').replace('reserve(order.id)', 'reserve(order.key)'), encoding='utf-8')
             self.assertEqual(exit_code(['build', str(result)]), 3)
@@ -658,6 +658,24 @@ class Workflow(unittest.TestCase):
             self.assertEqual([name.split(' ')[0] for name, _, _ in scenes], ['사용', '윤곽', '펼치기', '펼치기'])
             self.assertEqual(scenes[-1][2].rstrip('\n'), (result / 'work/original/InventoryRepository.kt').read_text(encoding='utf-8').rstrip('\n'))
 
+    def test_code_numbers_track_reveals_independent_of_intro(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, _, _, result = self.prepare(Path(tmp), 'view.architecture.md', 'unfold')
+            manifest = s.load_manifest(result)
+            parsed = parsed_outline(result, manifest)
+            stages = {st['kind']: st for st in manifest['stages']}
+            for prose in (True, False):
+                for outline in (True, False):
+                    with self.subTest(prose=prose, outline=outline):
+                        stages['prose']['visible'] = prose
+                        stages['outline']['visible'] = outline
+                        docs, _, _ = s.build_documents(result, manifest, parsed)
+                        box = docs['OrderDomain.stage.md'].split('**Validator**')[0]
+                        self.assertEqual('class="name">사용 상황</span>' in box, prose)
+                        self.assertEqual('0/4단계: 윤곽' in box, outline)
+                        self.assertEqual(re.findall(r'(\d+)/4단계: 펼치기 — (\d+)\.', box),
+                                         [(str(i), str(i)) for i in range(1, 5)])
+
     def test_hidden_unfold_goes_from_outline_to_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             _, _, _, result = self.prepare(Path(tmp), 'view.architecture.md', 'unfold', hide='펼치기')
@@ -665,6 +683,9 @@ class Workflow(unittest.TestCase):
             node = next(n for n in manifest['nodes'] if n['id'] == 'OrderService')
             self.assertEqual([name for name, _, _ in s.node_scenes(result, manifest, node, parsed_outline(result, manifest))],
                              ['사용 상황', '윤곽', '원본'])
+            docs, _, _ = s.build_documents(result, manifest, parsed_outline(result, manifest))
+            self.assertIn('0/1단계: 윤곽', docs['OrderDomain.stage.md'])
+            self.assertIn('1/1단계: 원본', docs['OrderDomain.stage.md'])
 
     def test_hidden_situation_needs_no_stage1_files(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -780,7 +801,7 @@ class Languages(unittest.TestCase):
             self.assertIn('```java\nclass Circle {\n}\n```', doc)
 
             box = doc.split('**colors.xml**')[1].split('### ')[0]
-            self.assertIn('2/2단계: 원본</span>', box)
+            self.assertIn('0단계: 원본</span>', box)
             self.assertIn('```xml\n' + LANG_SOURCES['res/colors.xml'], box)
 
             scenes = s.node_scenes(result, manifest, color, parsed_outline(result, manifest))
@@ -1194,7 +1215,8 @@ class ChangeStage(unittest.TestCase):
             self.assertNotIn('<pre class="diff"', pane)
             stage0 = box[box.index('<div class="stage s0">'):box.index('<div class="stage s1">')]
             self.assertIn('<label class="nav" for="InventoryRepository--1">←</label>', stage0)
-            self.assertIn('-1단계: 변경 전 (%s)' % manifest['compare']['base'], box)
+            self.assertIn('-1단계: 변화 (', stage0)
+            self.assertIn('-2단계: 변경 전 (%s)' % manifest['compare']['base'], box)
             for other in ('OrderService', 'PaymentGateway'):
                 self.assertNotIn('id="%s--1"' % other, doc)
 
@@ -1244,7 +1266,7 @@ class ChangeStage(unittest.TestCase):
             shutil.copytree(FIXTURE / 'src', root / 'src')
             shutil.copyfile(FIXTURE / 'view.architecture.md', root / 'view.architecture.md')
             meta, _, result, built = self.build(root, base='HEAD~1')  # not a git repository
-            self.assertTrue(any(n.startswith('🕘 0단계를 붙이지 못함') for n in s.load_manifest(result)['notices']))
+            self.assertTrue(any(n.startswith('🕘 -1단계를 붙이지 못함') for n in s.load_manifest(result)['notices']))
             self.assertNotIn('class="s0"', '\n'.join(Path(d).read_text(encoding='utf-8') for d in built['docs']))
 
 
