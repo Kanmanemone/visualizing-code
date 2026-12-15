@@ -1978,7 +1978,7 @@ def cmd_prepare(args):
                 listing.append(scope_listing(node, code, node["tree"]))
         node["skip_reason"] = reason
     if revs:
-        notices += ["🕘 0단계를 붙이지 못함: %s (%s)" % (why, ", ".join(ids)) for why, ids in unreadable.items()]
+        notices += ["🕘 -1단계를 붙이지 못함: %s (%s)" % (why, ", ".join(ids)) for why, ids in unreadable.items()]
 
     manifest = {"kind": "view", "view": rel(view), "sourceBase": rel(view_dir), "slug": slug, "dir": rel(result_dir),
                 "docs": docs, "stages": planned, "notices": notices, "nodes": nodes}
@@ -2222,8 +2222,8 @@ def note_for(changed):
 
 def render_box(node_id, slides, diff_layers, kinds=None, lang="kotlin", stage0=None, stage_minus1=None):
     """Base box. slides: [(title, note, code)]; diff_layers: [markup or None] (added after the code).
-    stage0: optional (title, code, layer) reached by stepping back from stage 1 (spec FR-031).
-    stage_minus1: optional (title, code) reached by stepping back from stage 0 (spec FR-034).
+    stage0: navigation slot 0 for the change scene, displayed as -1 (spec FR-031).
+    stage_minus1: navigation slot -1 for the original, displayed as -2 (spec FR-034).
     Headings come first; every stage's scene sits in one shared scroll box, so stepping keeps the
     position (spec FR-033, research R19)."""
     n = len(slides)
@@ -2359,6 +2359,7 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
     view_dir = source_base_dir(manifest)
     max_slides = 1
     anchors = {}
+    visible = {s["kind"] for s in manifest["stages"] if s.get("visible")}
     for doc, title in manifest["docs"]:
         parts = ["# %s — 정제 단계" % title, ""]
         compare = manifest.get("compare")
@@ -2382,11 +2383,18 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
                 parts += ["⚠️ " + node["skip_reason"], ""]
             scenes = node_scenes(result_dir, manifest, node, parsed)
             slides, layers, kinds, prev = [], [], [], None
-            for number, (name, kind, content) in enumerate(scenes, start=1):
+            # Navigation indexes count every slide. Reveal numbers count only code.
+            number = 1 if node["id"] in parsed and "unfold" in visible and "outline" not in visible else 0
+            last = number + sum(kind == "code" for _, kind, _ in scenes) - 1
+            for name, kind, content in scenes:
                 changed = kind != "code" or prev is None or content != prev
                 if not changed:
                     unchanged.setdefault(name, []).append(node["id"])
-                slides.append(("%s단계: %s" % (counter(number, len(scenes)), name), note_for(changed), content))
+                title_text = name
+                if kind == "code":
+                    title_text = "%s단계: %s" % (counter(number, last) if last else "0", name)
+                    number += 1
+                slides.append((title_text, note_for(changed), content))
                 layers.append(render_diff_layer(content, diff_lines(prev, content))
                               if with_diff and kind == "code" and prev is not None and changed else None)
                 kinds.append(kind)
@@ -2397,8 +2405,8 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
             if change_stage and node.get("change") == "changed" and slides:
                 stage0 = change_scene(result_dir, node, compare, change_stage["nickname"], with_diff)
                 has_stage0 = True
-                if before_stage:  # stage -1: the old range as is, already checked by stage 0 (spec FR-034)
-                    minus1 = ("-1단계: %s (%s)" % (before_stage["nickname"], compare["base"]),
+                if before_stage:  # displayed as -2: the old range as is, already checked by stage 0 (spec FR-034)
+                    minus1 = ("-2단계: %s (%s)" % (before_stage["nickname"], compare["base"]),
                               read_text(Path(result_dir) / "work" / "before" / (node["id"] + ".kt")).rstrip("\n"))
                     has_minus1 = True
             if node.get("pasted") and node.get("sourceItems"):
@@ -2425,16 +2433,16 @@ def build_documents(result_dir, manifest, parsed, with_diff=True):
 
 
 def change_scene(result_dir, node, compare, nickname, with_diff):
-    """(title, code, layer) of a changed node's stage 0, checked both ways (spec FR-029, research R17)."""
+    """(title, code, layer) of a changed node's comparison scene, checked both ways (spec FR-029, research R17)."""
     work = Path(result_dir) / "work"
     after = read_text(work / "original" / (node["id"] + ".kt")).rstrip("\n")
     before = read_text(work / "before" / (node["id"] + ".kt")).rstrip("\n")
     rows = change_rows(before, after)
     if ("\n".join(l for l, k in rows if k != "del") != after
             or "\n".join(l for l, k in rows if k not in ("add", "mod")) != before):
-        raise SourceMismatch("%s: 0단계에서 변경 전·후 원본 범위를 되살릴 수 없음" % node["id"])
+        raise SourceMismatch("%s: -1단계에서 변경 전·후 원본 범위를 되살릴 수 없음" % node["id"])
     code = "\n".join(l for l, _ in rows)
-    title = "0단계: %s (%s → %s)" % (nickname, compare["base"], compare["head"] or "작업 트리")
+    title = "-1단계: %s (%s → %s)" % (nickname, compare["base"], compare["head"] or "작업 트리")
     return title, code, render_diff_layer(code, [{k} if k else set() for _, k in rows]) if with_diff else None
 
 
@@ -2451,7 +2459,7 @@ def load_outline(result_dir, manifest):
     missing = [rel(work_dir(result_dir, 1) / (n["id"] + ".kt")) for n in manifest["nodes"]
                if needed and not (work_dir(result_dir, 1) / (n["id"] + ".kt")).is_file()]
     if missing:
-        raise InputError("1단계 파일이 없음: " + ", ".join(missing))
+        raise InputError("사용 상황 파일이 없음: " + ", ".join(missing))
     path = Path(result_dir) / "work" / OUTLINE_FILE
     if not any(n.get("tree") and n["tree"]["root_children"] for n in manifest["nodes"] if not n["skip_reason"]):
         return {}
