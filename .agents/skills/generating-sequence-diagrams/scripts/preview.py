@@ -183,20 +183,20 @@ def _build_stage_rows(participants, interactions, color_by_actor, groups, branch
         lbl_html = (f'<div class="seq-caption" id="seq-diagram-{key}">'
                     f'<span class="seq-lbl{toggle}">{tri}<span>{label_text}</span>{REFOLD if toggle else ""}</span>{jump}</div>')
         out = content[owner([pos])]
+        left_pct = (min(s_idx, r_idx) + 0.5) / n_p * 100.0
+        width_pct = abs(r_idx - s_idx) / n_p * 100.0
+        style += f"--c:{c};--l:{left_pct:.4f}cqi;--w:{width_pct:.4f}cqi;"
         if s_idx == r_idx:
-            cx_pct = (s_idx + 0.5) / n_p * 100.0
             out.append(
-                f'<div class="seq-msg is-self seq-occ-{pos}" data-occ="{occ_id}"{state} style="{style}--c:{c};--cx:{cx_pct:.4f}%;">'
-                f'<div class="seq-self-wrap">{lbl_html}<div class="seq-self-loop"></div></div></div>'
+                f'<div class="seq-msg is-self seq-occ-{pos}" data-occ="{occ_id}"{state} style="{style}">'
+                f'{lbl_html}<div class="seq-self-loop"></div></div>'
             )
         else:
-            left_pct = (min(s_idx, r_idx) + 0.5) / n_p * 100.0
-            width_pct = abs(r_idx - s_idx) / n_p * 100.0
             dir_cls = "is-ltr" if s_idx < r_idx else "is-rtl"
             reply_cls = " is-reply" if it.get("sort") == "reply" else ""
             out.append(
-                f'<div class="seq-msg seq-occ-{pos}" data-occ="{occ_id}"{state} style="{style}--c:{c};--l:{left_pct:.4f}%;--w:{width_pct:.4f}%;">'
-                f'<div class="seq-span">{lbl_html}<div class="seq-arrow {dir_cls}{reply_cls}"></div></div></div>'
+                f'<div class="seq-msg seq-occ-{pos}" data-occ="{occ_id}"{state} style="{style}">'
+                f'{lbl_html}<div class="seq-arrow {dir_cls}{reply_cls}"></div></div>'
             )
 
         if pos in groups:
@@ -352,7 +352,9 @@ def wrap_preview_document(fence, renderer, confirmed_tree, participants, interac
         ":scope .seq-fold > summary { pointer-events: none; }",
         ":scope .seq-fold > summary :is(.seq-lbl,.seq-jump) { pointer-events: auto; }",
         ':scope .seq-fold[open] > summary .seq-tri::before { content: "▼\\fe0e"; }',
-        ":scope .seq-caption { display: inline-flex; position: relative; }",
+        # Center on the arrow, keeping 8px at either edge and 3px + 19px for the jump link.
+        ":scope .seq-caption { display: flex; position: relative; width: max-content; max-width: 310px; "
+        "transform: translateX(clamp(8px, var(--l) + var(--w) / 2 - 50%, 100cqi - 100% - 30px)); }",
         ":scope .seq-caption > .seq-jump { position: absolute; left: calc(100% + 3px); top: 0; }",
         ":scope :is(.seq-frame-tag,.seq-frame-cond) { opacity: calc(1 - .4 * var(--dim)); text-decoration: line-through color-mix(in srgb, currentColor calc(100% * var(--dim)), transparent); }",
         ":scope :is(.seq-lbl,.seq-arrow,.seq-self-loop) { opacity: calc(1 - .75 * var(--dim)); }",
@@ -363,22 +365,19 @@ def wrap_preview_document(fence, renderer, confirmed_tree, participants, interac
         f":scope .seq-lifelines {{ position: absolute; inset: 44px 0 44px 0; display: grid; grid-template-columns: repeat({n_p}, 1fr); pointer-events: none; z-index: 0; }}",
         ":scope .seq-col { display: flex; justify-content: center; }",
         ":scope .seq-line { display: block; width: 2.5px; height: 100%; background: var(--c); }",
-        ":scope .seq-msg { position: relative; padding: 10px 0 6px; }",
-        ":scope .seq-span { margin-left: var(--l); width: var(--w); display: flex; flex-direction: column; align-items: center; }",
-        ":scope .seq-self-wrap { position: relative; left: var(--cx); display: inline-flex; flex-direction: column; align-items: flex-start; }",
-        ":scope .seq-self-wrap > .seq-caption { transform: translateX(-50%); }",
-        ":scope .seq-lbl { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--c) 24%, var(--seq-halo)); font-size: 14px; font-weight: 400; line-height: 1.3; color: light-dark(#333, #e6edf3); white-space: nowrap; user-select: text; }",
+        ":scope .seq-msg { position: relative; container-type: inline-size; padding: 10px 0 6px; }",
+        ":scope .seq-lbl { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--c) 24%, var(--seq-halo)); font-size: 14px; font-weight: 400; line-height: 1.3; color: light-dark(#333, #e6edf3); min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: keep-all; text-wrap: balance; text-align: center; user-select: text; }",
         ":scope .seq-lbl.is-toggle { cursor: pointer; }",
         ":scope .seq-lbl.is-toggle:hover { text-decoration: underline; }",
         ":scope .seq-fold > summary:focus-visible .seq-lbl.is-toggle { outline: 1.5px solid var(--vscode-focusBorder, currentColor); border-radius: 3px; }",
         ":scope .seq-lbl .seq-tri { flex: none; display: inline-block; line-height: 1; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'DejaVu Sans', sans-serif; }",
         ':scope .seq-lbl .seq-tri::before { content: var(--arrow, "▶\\fe0e"); }',
-        ":scope .seq-arrow { position: relative; width: 100%; height: 2.8px; background: var(--c); }",
+        ":scope .seq-arrow { position: relative; margin-left: var(--l); width: var(--w); height: 2.8px; background: var(--c); }",
         ":scope .seq-arrow.is-reply { background: transparent; border-top: 2.8px dashed var(--c); height: 0; }",
         ':scope .seq-arrow::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%); width: 0; height: 0; border: 6px solid transparent; }',
         ":scope .seq-arrow.is-ltr::after { right: -1px; border-left: 11px solid var(--c); border-right: 0; }",
         ":scope .seq-arrow.is-rtl::after { left: -1px; border-right: 11px solid var(--c); border-left: 0; }",
-        ":scope .seq-self-loop { position: relative; width: 44px; height: 24px; border: 2.8px solid var(--c); border-left: 0; border-radius: 0 10px 10px 0; box-sizing: border-box; }",
+        ":scope .seq-self-loop { position: relative; margin-left: var(--l); width: 44px; height: 24px; border: 2.8px solid var(--c); border-left: 0; border-radius: 0 10px 10px 0; box-sizing: border-box; }",
         ':scope .seq-self-loop::after { content: ""; position: absolute; bottom: -7px; left: -1px; width: 0; height: 0; border: 6px solid transparent; border-right: 11px solid var(--c); border-left: 0; }',
         ":scope .seq-frame { position: relative; pointer-events: none; }",
         ':scope .seq-frame::before { content: ""; position: absolute; inset: 0 calc(var(--d, 1) * 16px); border: 1px solid var(--bd); pointer-events: none; box-sizing: border-box; z-index: 2; }',

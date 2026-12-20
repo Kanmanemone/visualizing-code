@@ -4,10 +4,65 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const GEN = path.join(ROOT, ".agents/skills/generating-sequence-diagrams/scripts/generate.py");
 const FIXTURES = path.join(ROOT, "specs/001-zenuml-diagram-skill/fixtures");
+
+test("wrapped captions and jump links stay inside the canvas without moving arrows", async (t) => {
+  const scripts = path.join(ROOT, ".agents/skills/exporting-markdown-diagrams/scripts");
+  if (!fs.existsSync(path.join(scripts, "node_modules/puppeteer"))) {
+    return t.skip("Install the export skill's browser dependencies to run this layout check");
+  }
+  const puppeteer = createRequire(path.join(scripts, "package.json"))("puppeteer");
+  const md = execFileSync("python", ["-B", "-c", `
+import sys
+from preview import wrap_preview_document
+actors = [dict(id=a, displayName=a) for a in "ABC"]
+events = [dict(sender=a, receiver=b, occurrenceId=str(i), label=label)
+          for i, (a, b, label) in enumerate([
+              ("A", "A", "릴리스 키스토어 생성 요청 " * 4),
+              ("A", "B", "applicationId" * 8),
+              ("C", "C", "사용자 기기별 Split APK 조립 및 배포"),
+              ("C", "B", "OK")])]
+sys.stdout.buffer.write(wrap_preview_document("", "mermaid", [], actors, events, [],
+    evaluation_md="### Rationale - Messages").encode())
+`], { cwd: path.dirname(GEN), encoding: "utf8" });
+  const browser = await puppeteer.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 480, height: 640 });
+    await page.setContent('<body class="vscode-body">' + md);
+    const rows = await page.evaluate(() => {
+      const canvas = document.querySelector(".seq-canvas").getBoundingClientRect();
+      const centers = [...document.querySelectorAll(".seq-line")].map(line => {
+        const rect = line.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      });
+      const [a, b, c] = centers;
+      const expectedLeft = [a, a, c, b];
+      return [...document.querySelectorAll(".seq-msg")].map((row, i) => {
+        const label = row.querySelector(".seq-lbl");
+        const rect = label.getBoundingClientRect();
+        const jump = row.querySelector(".seq-jump").getBoundingClientRect();
+        const arrow = row.querySelector(".seq-arrow,.seq-self-loop").getBoundingClientRect();
+        return {
+          fits: rect.left >= canvas.left && jump.right <= canvas.right && jump.width > 0 &&
+            label.scrollWidth <= label.clientWidth && rect.bottom <= arrow.top,
+          centered: getComputedStyle(label).textAlign === "center",
+          lines: Math.round(rect.height / parseFloat(getComputedStyle(label).lineHeight)),
+          aligned: Math.abs(arrow.left - expectedLeft[i]) < 1,
+        };
+      });
+    });
+    assert.equal(rows.length, 4);
+    assert.ok(rows.every(r => r.fits && r.centered && r.aligned), JSON.stringify(rows));
+    assert.ok(rows[0].lines > 1 && rows[1].lines > 1 && rows[3].lines === 1);
+  } finally {
+    await browser.close();
+  }
+});
 
 function runGenerate(payload, renderer, root) {
   const tmp = path.join(root, `in-${payload.slug}-${renderer}.json`);
